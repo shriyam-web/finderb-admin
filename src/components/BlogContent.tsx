@@ -634,16 +634,17 @@ export function BlogContent({
                   Comments
                 </button>
               </div>
-            {canManage && (
-              <button
-                type="button"
-                onClick={() => setIsAddingBlog(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-teal-800"
-              >
-                <FileText size={15} />
-                Write article
-              </button>
-            )}
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddingBlog(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-teal-800"
+                >
+                  <FileText size={15} />
+                  Write article
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col lg:flex-row gap-2">
