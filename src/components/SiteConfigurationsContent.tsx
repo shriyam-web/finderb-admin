@@ -170,7 +170,7 @@ export default function SiteConfigurationsContent({ adminId, canManage, focusSec
       if (!body.success) setError(body.error || "Could not save.");
       else {
         setSavedSnapshot(configurationSnapshot(savingForm, savingPrices));
-        setMessage("Saved. The website and app pick this up within a few seconds. A new Growth price applies to the next checkout. Existing mandates and promotion orders keep the price already charged.");
+        setMessage("Saved. The website shows the new contact details within 15 minutes. Phone and the office address appear when their show boxes are checked. A new Growth price applies to the next checkout. Existing mandates and promotion orders keep the price already charged.");
       }
     } catch {
       setError("Could not save.");

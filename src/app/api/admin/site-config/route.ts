@@ -167,8 +167,8 @@ export async function POST(request: Request) {
         );
       }
     }
-    void notifySiteConfigOnSite();
-    return NextResponse.json({ success: true, config: form });
+    const refreshed = await notifySiteConfigOnSite();
+    return NextResponse.json({ success: true, config: form, refreshed });
   } catch (error) {
     console.error("[site-config] save failed", error);
     return NextResponse.json(
