@@ -143,8 +143,10 @@ import {
   recordFutureShiningTabs,
 } from "../../lib/sidebarTabShine";
 import {
+  businessPlaceLabel,
   normalizeOnboardSource,
   onboardSourceLabel,
+  readOnboardSource,
   type OnboardSource,
 } from "../../lib/onboardSource";
 import { byOldestWait, waitingLabel } from "../../lib/waitingLabel";
@@ -251,7 +253,7 @@ function mapBusinessToMerchant(m: any): Merchant {
     state: m.state || null,
     phone: m.publicPhone || m.mobile || m.owner_mobile || null,
     createdAt: m.createdAt || null,
-    onboardSource: normalizeOnboardSource(m.onboardSource),
+    onboardSource: readOnboardSource(m),
     profilePictureUrl: coverPhoto(m),
     hasViewablePassword: (() => {
       const classified = classifyStoredPassword(m.password);
@@ -267,13 +269,15 @@ function mapBusinessToMerchantRequest(m: any): MerchantRequest {
     email: m.workEmail || m.email || "",
     category: m.category || "Other",
     city: m.city || null,
+    state: m.state || null,
+    slug: m.slug || null,
     date: new Date(m.createdAt || Date.now()).toLocaleDateString("en-IN", {
       day: "numeric",
       month: "short",
       year: "numeric",
     }),
     registrationNumber: m.registrationNumber || null,
-    onboardSource: normalizeOnboardSource(m.onboardSource),
+    onboardSource: readOnboardSource(m),
     createdAt: m.createdAt || null,
     holdReason: typeof m.listingHoldReason === "string" ? m.listingHoldReason : null,
     holdAt: typeof m.listingHoldAt === "string" ? m.listingHoldAt : null,
@@ -5835,7 +5839,18 @@ function MerchantsContent({
         .eq("id", data.id);
       data.profileQrLink = profileUrl;
     }
-    setSelectedBusiness(data);
+    const listed =
+      activeMerchants.find((row) => row.id === id)?.onboardSource ??
+      merchantRequests.find((row) => row.id === id)?.onboardSource ??
+      ignoredRequests.find((row) => row.id === id)?.onboardSource ??
+      null;
+    const source = readOnboardSource(data) ?? listed;
+    setSelectedBusiness({ ...data, onboardSource: source });
+    const stamp = <T extends { id: string; onboardSource: OnboardSource | null }>(row: T): T =>
+      row.id === id ? { ...row, onboardSource: source } : row;
+    setActiveMerchants((prev) => prev.map(stamp));
+    setMerchantRequests((prev) => prev.map(stamp));
+    setIgnoredRequests((prev) => prev.map(stamp));
   };
 
   useEffect(() => {
@@ -6401,6 +6416,7 @@ function MerchantsContent({
                   })
                 : "—"
               : m.validUntil,
+          onboardSource: readOnboardSource(updates) ?? m.onboardSource,
         };
       }),
     );
@@ -6793,7 +6809,7 @@ function MerchantsContent({
               <tbody>
                 {pagedActiveMerchants.map((merchant) => {
                   const expiry = planExpiryInfo(merchant.planExpiresAt);
-                  const location = [merchant.city, merchant.state].filter(Boolean).join(", ");
+                  const location = businessPlaceLabel(merchant);
                   return (
                     <tr key={merchant.id}>
                       <td>
@@ -6997,7 +7013,12 @@ function MerchantsContent({
                             <span className="admin-mono text-[10px] text-slate-400">{req.registrationNumber}</span>
                           ) : null}
                           <a
-                            href={getBusinessProfileUrl({ id: req.id, businessName: req.name })}
+                            href={getBusinessProfileUrl({
+                              id: req.id,
+                              businessName: req.name,
+                              slug: req.slug,
+                              city: req.city,
+                            })}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-[11px] font-medium text-orange-700 hover:underline"
@@ -7015,7 +7036,7 @@ function MerchantsContent({
                         <p className="max-w-[200px] truncate text-sm text-slate-700">{req.email || "—"}</p>
                       )}
                     </td>
-                    <td className="whitespace-nowrap text-slate-600">{req.city || "—"}</td>
+                    <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
                     <td className="whitespace-nowrap text-xs text-slate-600">{onboardSourceLabel(req.onboardSource)}</td>
                     <td className="whitespace-nowrap tabular-nums text-slate-600">{req.date}</td>
@@ -7100,7 +7121,7 @@ function MerchantsContent({
                       </div>
                     </td>
                     <td className="max-w-[200px] truncate text-sm text-slate-700">{req.email || "—"}</td>
-                    <td className="whitespace-nowrap text-slate-600">{req.city || "—"}</td>
+                    <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
                     <td className="max-w-[240px] text-xs text-slate-600">{req.holdReason || "—"}</td>
                     <td className="whitespace-nowrap text-xs text-slate-500">

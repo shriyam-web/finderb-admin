@@ -1,4 +1,4 @@
-import { normalizeOnboardSource } from "./onboardSource";
+import { readOnboardSource } from "./onboardSource";
 import { parseFinderbTimestamp } from "./formatDateTime";
 import { isCategoryLeadSource, isProfileLeadSource } from "./leadBadges";
 import {
@@ -134,7 +134,7 @@ export function computeDashboardStats(input: {
     onboardSource?: string | null;
     createdAt?: string | null;
   }[]) {
-    const source = normalizeOnboardSource(business.onboardSource);
+    const source = readOnboardSource(business);
     const created = parseFinderbTimestamp(business.createdAt);
     const thisWeek = Boolean(created && created >= weekAgo);
     if (source === "self") {

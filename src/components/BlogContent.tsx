@@ -35,6 +35,7 @@ import {
   PaginationControls,
   useClientPage,
 } from "./AdminListControls";
+import { BlogCommentsSection } from "./BlogCommentsSection";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -271,6 +272,7 @@ export function BlogContent({
     published_at: null,
   });
   const [uploading, setUploading] = useState(false);
+  const [section, setSection] = useState<"articles" | "comments">("articles");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "published">(
     "all",
@@ -587,6 +589,25 @@ export function BlogContent({
           isAddingBlog ? setNewItem : setEditingBlog,
           !!editingBlog,
         )
+      ) : section === "comments" ? (
+        <div className="space-y-4">
+          <div className="admin-segmented w-fit">
+            <button
+              type="button"
+              onClick={() => setSection("articles")}
+              className="admin-segmented-btn admin-segmented-btn-idle"
+            >
+              Articles
+            </button>
+            <button type="button" className="admin-segmented-btn admin-segmented-btn-active">
+              Comments
+            </button>
+          </div>
+          <BlogCommentsSection
+            blogs={blogs.map((blog) => ({ id: blog.id, title: blog.title }))}
+            canManage={canManage}
+          />
+        </div>
       ) : (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -596,6 +617,23 @@ export function BlogContent({
                 Manage and curate FinderB content.
               </p>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="admin-segmented">
+                <button
+                  type="button"
+                  onClick={() => setSection("articles")}
+                  className="admin-segmented-btn admin-segmented-btn-active"
+                >
+                  Articles
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSection("comments")}
+                  className="admin-segmented-btn admin-segmented-btn-idle"
+                >
+                  Comments
+                </button>
+              </div>
             {canManage && (
               <button
                 type="button"

@@ -9,6 +9,7 @@ import {
   type SiteConfigForm,
 } from "../../../../lib/siteConfigAdmin";
 import { publicS3Env } from "../../../../lib/mediaEnv";
+import { notifySiteConfigOnSite } from "../../../../lib/notifySiteConfig";
 
 const TAB = "Site Configurations";
 
@@ -166,6 +167,7 @@ export async function POST(request: Request) {
         );
       }
     }
+    void notifySiteConfigOnSite();
     return NextResponse.json({ success: true, config: form });
   } catch (error) {
     console.error("[site-config] save failed", error);

@@ -4,6 +4,8 @@ export type MerchantRequest = {
   email: string;
   category: string;
   city: string | null;
+  state?: string | null;
+  slug?: string | null;
   date: string;
   registrationNumber: string | null;
   onboardSource: "self" | "admin" | null;

@@ -42,7 +42,7 @@ import {
   CategoryLabelDisplay,
   CategorySubcategoryPicker,
 } from "./CategorySubcategoryPicker";
-import { onboardSourceLabel } from "../lib/onboardSource";
+import { onboardSourceLabel, readOnboardSource } from "../lib/onboardSource";
 import MerchantBadgePanel from "./MerchantBadgePanel";
 
 export type MerchantBusinessRecord = {
@@ -1384,7 +1384,7 @@ export default function MerchantDetailModal({
                       canViewFinancialData
                         ? planLabel(display.selectedPlan, display.billingCycle)
                         : "",
-                      onboardSourceLabel(display.onboardSource),
+                      onboardSourceLabel(readOnboardSource(display) ?? display.onboardSource),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
