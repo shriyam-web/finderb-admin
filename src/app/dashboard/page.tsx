@@ -3172,6 +3172,7 @@ export default function Dashboard() {
               "Admin"
             }
             adminAvatar={adminSession?.avatarUrl || null}
+            adminEmail={typeof adminSession?.email === "string" ? adminSession.email : ""}
             adminRole={adminSession?.role || "admin"}
             onLock={() => {
               lockPanel();
@@ -3547,6 +3548,7 @@ export default function Dashboard() {
               "Admin"
             }
             adminAvatar={adminSession?.avatarUrl || null}
+            adminEmail={typeof adminSession?.email === "string" ? adminSession.email : ""}
             adminRole={adminSession?.role || "admin"}
             onLock={() => {
               lockPanel();

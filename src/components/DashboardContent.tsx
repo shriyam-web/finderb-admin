@@ -233,6 +233,7 @@ export default function DashboardContent({
   sessionStartedAt,
   adminName,
   adminAvatar,
+  adminEmail,
   adminRole,
   onLock,
   onSignOut,
@@ -260,6 +261,7 @@ export default function DashboardContent({
   sessionStartedAt: string | null;
   adminName: string;
   adminAvatar?: string | null;
+  adminEmail?: string | null;
   adminRole: string;
   onLock: () => void;
   onSignOut: () => void;
@@ -355,7 +357,13 @@ export default function DashboardContent({
     document.getElementById("finderb-ecosystem")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lockGuideOpen, setLockGuideOpen] = useState(false);
+  const [lockCopied, setLockCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const lockEmail = String(adminEmail || "").trim().toLowerCase();
+  const lockUrl = lockEmail
+    ? `https://admin.finderb.com/${encodeURIComponent(lockEmail)}/lock`
+    : "";
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -371,6 +379,14 @@ export default function DashboardContent({
       document.removeEventListener("mousedown", onPointer);
     };
   }, [menuOpen]);
+  useEffect(() => {
+    if (!lockGuideOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLockGuideOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [lockGuideOpen]);
 
   const filteredActivities = useMemo(() => {
     if (activityFilter === "all") return recentActivities;
@@ -445,6 +461,16 @@ export default function DashboardContent({
             <span className="dash-hello-rule" aria-hidden />
             <span className="dash-hello-timer">Session <strong>{sessionLengthLabel}</strong></span>
           </div>
+          <button
+            type="button"
+            className="dash-hello-locklink"
+            onClick={() => {
+              setLockCopied(false);
+              setLockGuideOpen(true);
+            }}
+          >
+            Generate Lock link
+          </button>
           <div className="dash-hello-menu" ref={menuRef}>
             <button
               type="button"
@@ -486,6 +512,45 @@ export default function DashboardContent({
           </div>
         </div>
       </section>
+
+      {lockGuideOpen ? (
+        <div className="dash-lock-modal" role="dialog" aria-modal="true" aria-labelledby="dash-lock-title">
+          <button type="button" className="dash-lock-backdrop" aria-label="Close" onClick={() => setLockGuideOpen(false)} />
+          <div className="dash-lock-card">
+            <h2 id="dash-lock-title">Lock this panel</h2>
+            <p>
+              Open the link and enter this account’s panel PIN. Every open panel for the account locks.
+              If the lock cannot be saved, those sessions are signed out.
+            </p>
+            <p className="admin-lock-desktop">
+              On a desktop you can also press Ctrl+L while the panel is open, or choose Lock system in the menu.
+              Locking from another device uses this link.
+            </p>
+            {lockUrl ? (
+              <p className="dash-lock-url">{lockUrl}</p>
+            ) : (
+              <p className="dash-lock-url">This session has no email, so a lock link cannot be made.</p>
+            )}
+            <div className="dash-lock-actions">
+              <button
+                type="button"
+                disabled={!lockUrl}
+                onClick={() => {
+                  if (!lockUrl) return;
+                  void navigator.clipboard.writeText(lockUrl).then(() => {
+                    setLockCopied(true);
+                  });
+                }}
+              >
+                {lockCopied ? "Copied" : "Copy link"}
+              </button>
+              <button type="button" onClick={() => setLockGuideOpen(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <AdminTodoPanel
         todos={todos}

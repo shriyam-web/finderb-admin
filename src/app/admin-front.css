@@ -257,9 +257,9 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   align-items: center;
   gap: 0.85rem 1.4rem;
   padding: 0.85rem 1rem 0.9rem;
-  border: 1px solid #f3d7c3;
+  border: 1px solid #d5e6f5;
   border-radius: 0.9rem;
-  background: linear-gradient(180deg, #fff1e4 0%, #fff8f3 46%, #ffffff 100%);
+  background: linear-gradient(180deg, #e7f3fc 0%, #f4f9fd 46%, #ffffff 100%);
   box-shadow: none;
 }
 
@@ -284,8 +284,8 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #fff7ed;
-  color: #c2410c;
+  background: #e7f3fc;
+  color: #1d4e89;
   font-size: 0.95rem;
   font-weight: 650;
   letter-spacing: 0.03em;
@@ -407,6 +407,23 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   scroll-margin-top: 5.5rem;
 }
 
+.dash-hello-locklink {
+  border: 1px solid #c5d9ee;
+  background: #fff;
+  color: #1e3a5f;
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dash-hello-locklink:hover {
+  background: #f3f8fd;
+}
+
 .dash-hello-menu {
   position: relative;
 }
@@ -477,9 +494,15 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello {
-  border-color: rgba(251, 146, 60, 0.28) !important;
-  background: linear-gradient(180deg, #2a1c14 0%, #1a1411 48%, #141414 100%) !important;
+  border-color: rgba(125, 180, 220, 0.28) !important;
+  background: linear-gradient(180deg, #152433 0%, #121a22 48%, #141414 100%) !important;
   box-shadow: none !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-locklink {
+  background: #141414 !important;
+  border-color: rgba(125, 180, 220, 0.35) !important;
+  color: #e0f2fe !important;
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-health {
@@ -499,8 +522,8 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-initials {
-  background: #1c1917 !important;
-  color: #fdba74 !important;
+  background: #152433 !important;
+  color: #bae6fd !important;
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-name,
@@ -627,7 +650,8 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   color: #f5f5f4 !important;
 }
 
-.admin-lock-shortcut {
+.admin-lock-shortcut,
+.admin-lock-desktop {
   display: none;
 }
 
@@ -635,4 +659,98 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   .admin-lock-shortcut {
     display: inline;
   }
+
+  .admin-lock-desktop {
+    display: block;
+  }
+}
+
+.dash-lock-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.dash-lock-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(15, 23, 42, 0.35);
+  cursor: pointer;
+}
+
+.dash-lock-card {
+  position: relative;
+  width: min(100%, 28rem);
+  border: 1px solid #d5e6f5;
+  border-radius: 0.9rem;
+  background: #fff;
+  padding: 1rem 1.05rem 0.9rem;
+  box-shadow: none;
+}
+
+.dash-lock-card h2 {
+  margin: 0;
+  color: #1c1917;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.dash-lock-card p {
+  margin: 0.7rem 0 0;
+  color: #57534e;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.dash-lock-url {
+  word-break: break-all;
+  color: #1e3a5f !important;
+  font-size: 0.78rem !important;
+}
+
+.dash-lock-actions {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+.dash-lock-actions button {
+  border: 1px solid #c5d9ee;
+  background: #fff;
+  color: #1e3a5f;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dash-lock-actions button:first-child {
+  background: #1d4e89;
+  border-color: #1d4e89;
+  color: #fff;
+}
+
+.dash-lock-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-lock-card {
+  background: #1c1917 !important;
+  border-color: rgba(125, 180, 220, 0.28) !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-lock-card h2,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-lock-url {
+  color: #f8fafc !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-lock-card p {
+  color: #d6d3d1 !important;
 }
