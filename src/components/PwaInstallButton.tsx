@@ -63,7 +63,7 @@ export default function PwaInstallButton() {
   return (
     <div className="admin-pwa-modal" role="dialog" aria-modal="true" aria-labelledby="admin-pwa-title">
       <div className="admin-pwa-card">
-        <img src="/icon-192.png?v=7" alt="" width={64} height={64} />
+        <img src="/icon-192.png?v=8" alt="" width={64} height={64} />
         <h2 id="admin-pwa-title">Install FinderB Admin</h2>
         <div className="admin-pwa-actions">
           <button type="button" className="admin-pwa-later" onClick={() => setOpen(false)}>
