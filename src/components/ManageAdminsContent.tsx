@@ -9,12 +9,17 @@ import {
 } from "react";
 import { createClient } from "../../utils/supabase/client";
 import {
+  adminNavTabNames,
+  adminTabLabel,
+  grantableAdminTabs,
+} from "../lib/adminTabCatalog";
+import {
   allowedTabsFromModes,
   canManageAdmins,
   checkAssignedTabAccess,
-  countGrantedTabs,
+  draftGrantableModes,
   normalizeAccessFields,
-  sanitizeTabModes,
+  onlyGrantableModes,
   type TabAccessCheck,
   type TabAccessMode,
 } from "../lib/adminTabAccess";
@@ -47,59 +52,13 @@ type AdminSession = {
   role: string;
 };
 
-/** Tabs developers can assign (excludes Manage Admins). */
-export const ASSIGNABLE_ADMIN_TABS = [
-  "Dashboard",
-  "Users",
-  "Merchants",
-  "Merchant Support Login",
-  "Business Onboarding",
-  "Quick Onboard",
-  "Leads",
-  "Categories",
-  "Movies",
-  "Tourist Places",
-  "Payments & Subscriptions",
-  "Business Promotions",
-  "Ads Request",
-  "Broadcasts",
-  "Broadcast Email",
-  "Blogs",
-  "YouTube Playlists",
-  "FinderB Jobs",
-  "Settings",
-  "Site Configurations",
-  "Reviews",
-  "Reported Businesses",
-  "Change Requests",
-  "Ownership Requests",
-  "Job Reports",
-] as const;
+type TabListFilter = "all" | "edit" | "read" | "none";
 
-const TAB_ACCESS_LABELS: Record<string, string> = {
-  Broadcasts: "Broadcast Notification",
-};
-
-const TAB_ACCESS_GROUPS: { label: string; tabs: string[] }[] = [
-  { label: "Home", tabs: ["Dashboard", "Users", "Merchants", "Business Onboarding", "Quick Onboard"] },
-  { label: "Requests", tabs: ["Merchant Support Login", "Leads", "Reviews", "Reported Businesses", "Change Requests", "Ownership Requests", "Ads Request"] },
-  { label: "Payments", tabs: ["Payments & Subscriptions", "Business Promotions"] },
-  { label: "Jobs", tabs: ["FinderB Jobs", "Job Reports"] },
-  { label: "Content", tabs: ["Categories", "Blogs", "YouTube Playlists", "Tourist Places", "Movies"] },
-  { label: "Broadcasts", tabs: ["Broadcasts", "Broadcast Email"] },
-  { label: "Platform", tabs: ["Site Configurations", "Settings"] },
+const TAB_SWITCH: { value: TabAccessMode; label: string }[] = [
+  { value: "none", label: "Not allowed" },
+  { value: "read", label: "Read only" },
+  { value: "edit", label: "Allowed" },
 ];
-
-const ACCESS_CHECK_TABS = [
-  ...ASSIGNABLE_ADMIN_TABS,
-  "Manage Admins",
-  "News",
-  "FinderB E-commerce",
-];
-
-function tabAccessLabel(tab: string) {
-  return TAB_ACCESS_LABELS[tab] || tab;
-}
 
 type Props = {
   admins: AdminProfile[];
@@ -179,7 +138,7 @@ function AccessReport({ report }: { report: TabAccessCheck }) {
           <ul className="tab-access-report-pills">
             {report.visible.map((item) => (
               <li key={item.tab}>
-                {tabAccessLabel(item.tab)} · {item.mode === "edit" ? "Edit" : "Read"}
+                {adminTabLabel(item.tab)} · {item.mode === "edit" ? "Allowed" : "Read only"}
               </li>
             ))}
           </ul>
@@ -191,16 +150,45 @@ function AccessReport({ report }: { report: TabAccessCheck }) {
     <div className="tab-access-report is-bad">
       <p className="tab-access-report-title">Not a match</p>
       {report.assignedButHidden.length > 0 ? (
-        <p>Assigned, but they cannot open: {report.assignedButHidden.map(tabAccessLabel).join(", ")}.</p>
+        <p>Assigned, but they cannot open: {report.assignedButHidden.map(adminTabLabel).join(", ")}.</p>
       ) : null}
       {report.visibleButNotAssigned.length > 0 ? (
-        <p>They can open, but you did not assign: {report.visibleButNotAssigned.map(tabAccessLabel).join(", ")}.</p>
+        <p>They can open, but you did not assign: {report.visibleButNotAssigned.map(adminTabLabel).join(", ")}.</p>
       ) : null}
       {report.modeMismatch.length > 0 ? (
         <p>
-          Right does not match: {report.modeMismatch.map((item) => `${tabAccessLabel(item.tab)} is set to ${item.assigned}, they would have ${item.actual}`).join("; ")}.
+          Right does not match: {report.modeMismatch.map((item) => `${adminTabLabel(item.tab)} is set to ${item.assigned}, they would have ${item.actual}`).join("; ")}.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function TabAccessRow({
+  tab,
+  mode,
+  onChange,
+}: {
+  tab: string;
+  mode: TabAccessMode;
+  onChange: (mode: TabAccessMode) => void;
+}) {
+  return (
+    <div className={`tab-access-row is-${mode}`}>
+      <span className="tab-access-name">{adminTabLabel(tab)}</span>
+      <div className="tab-access-switch" role="group" aria-label={adminTabLabel(tab)}>
+        {TAB_SWITCH.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={mode === value}
+            onClick={() => onChange(value)}
+            className={`tab-access-choice is-${value}${mode === value ? " is-on" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -226,6 +214,8 @@ export default function ManageAdminsContent({
   );
   const [accessReport, setAccessReport] = useState<TabAccessCheck | null>(null);
   const [savingTabs, setSavingTabs] = useState(false);
+  const [tabFilter, setTabFilter] = useState<TabListFilter>("all");
+  const [tabQuery, setTabQuery] = useState("");
   const [visiblePasswords, setVisiblePasswords] = useState<
     Record<string, boolean>
   >({});
@@ -474,30 +464,18 @@ export default function ManageAdminsContent({
 
   const openPermissions = (admin: AdminProfile) => {
     setAccessReport(null);
+    setTabFilter("all");
+    setTabQuery("");
     setPermissionsAdmin(admin);
-    const unrestrictedController =
-      admin.role === "controller" &&
-      admin.allowed_tab_modes == null &&
-      (admin.allowed_tabs == null || admin.allowed_tabs.length === 0);
-    if (unrestrictedController) {
-      const all: Record<string, TabAccessMode> = {};
-      for (const tab of ASSIGNABLE_ADMIN_TABS) all[tab] = "edit";
-      setDraftModes(all);
-      return;
-    }
-    const { allowed_tab_modes } = normalizeAccessFields(
-      admin.allowed_tabs,
-      admin.allowed_tab_modes,
-    );
-    setDraftModes(allowed_tab_modes);
+    setDraftModes(draftGrantableModes(admin));
   };
 
   const handleSaveTabs = async () => {
     if (!canManage || !permissionsAdmin) return;
     setSavingTabs(true);
     try {
-      // Strict allow-list: only read/edit keys are persisted. Empty = zero tabs.
-      const allowed_tab_modes = sanitizeTabModes(draftModes);
+      // Strict allow-list: locked and unknown tabs are dropped. Empty = zero tabs.
+      const allowed_tab_modes = onlyGrantableModes(draftModes);
       const allowed_tabs = allowedTabsFromModes(allowed_tab_modes);
       const supabase = createClient();
       const { data, error } = await supabase
@@ -562,6 +540,15 @@ export default function ManageAdminsContent({
     }
   };
 
+  const setEveryTabMode = (mode: TabAccessMode) => {
+    setAccessReport(null);
+    if (mode === "none") {
+      setDraftModes({});
+      return;
+    }
+    setDraftModes(Object.fromEntries(grantableAdminTabs().map((tab) => [tab, mode])));
+  };
+
   const setDraftTabMode = (tab: string, mode: TabAccessMode) => {
     setAccessReport(null);
     setDraftModes((prev) => {
@@ -572,9 +559,29 @@ export default function ManageAdminsContent({
     });
   };
 
-  const grantedCount = countGrantedTabs(draftModes);
-  const editCount = ASSIGNABLE_ADMIN_TABS.filter((tab) => draftModes[tab] === "edit").length;
-  const readCount = ASSIGNABLE_ADMIN_TABS.filter((tab) => draftModes[tab] === "read").length;
+  const assignableTabs = grantableAdminTabs();
+  const totalTabCount = assignableTabs.length;
+  const editCount = assignableTabs.filter((tab) => draftModes[tab] === "edit").length;
+  const readCount = assignableTabs.filter((tab) => draftModes[tab] === "read").length;
+  const hiddenCount = totalTabCount - editCount - readCount;
+  const tabQueryText = tabQuery.trim().toLowerCase();
+  const tabMatches = (tab: string) =>
+    !tabQueryText || adminTabLabel(tab).toLowerCase().includes(tabQueryText);
+  const tabMode = (tab: string): TabAccessMode =>
+    draftModes[tab] === "edit" || draftModes[tab] === "read" ? draftModes[tab] : "none";
+  const allowedTabRows = assignableTabs.filter((tab) => {
+    const mode = tabMode(tab);
+    if (mode === "none" || !tabMatches(tab)) return false;
+    if (tabFilter === "edit") return mode === "edit";
+    if (tabFilter === "read") return mode === "read";
+    if (tabFilter === "none") return false;
+    return true;
+  });
+  const hiddenTabRows = assignableTabs.filter(
+    (tab) => tabMode(tab) === "none" && tabMatches(tab) && (tabFilter === "all" || tabFilter === "none"),
+  );
+  const allowedEditRows = allowedTabRows.filter((tab) => tabMode(tab) === "edit");
+  const allowedReadRows = allowedTabRows.filter((tab) => tabMode(tab) === "read");
 
   const colSpan = canManage ? 8 : 4;
 
@@ -1234,85 +1241,106 @@ export default function ManageAdminsContent({
             <div className="tab-access-head">
               <div className="tab-access-title-row">
                 <div className="min-w-0">
-                  <p className="tab-access-kicker">Permissions</p>
                   <h3 id="tab-access-title">Tab access</h3>
                   <p className="tab-access-email">{permissionsAdmin.email}</p>
                 </div>
                 <span className={roleBadgeClass(permissionsAdmin.role)}>{roleLabel(permissionsAdmin.role)}</span>
               </div>
               <p className="tab-access-help">
-                Read lets them open the tab. Edit lets them change what is inside it. None keeps that tab hidden.
+                Green is allowed and can be changed. Orange is read only. Red stays hidden. Saving keeps only the tabs you turn on here.
+                {permissionsAdmin.role === "developer"
+                  ? " This account can open every tab, so this list does not limit what they see."
+                  : ""}
               </p>
               <div className="tab-access-toolbar">
-                <span className="tab-access-count is-edit">{editCount} edit</span>
-                <span className="tab-access-count is-read">{readCount} read</span>
-                <span className="tab-access-count is-hidden">{ASSIGNABLE_ADMIN_TABS.length - grantedCount} hidden</span>
+                <div className="tab-access-filters" role="group" aria-label="Filter tabs">
+                  <button
+                    type="button"
+                    aria-pressed={tabFilter === "all"}
+                    className={`tab-access-count is-all${tabFilter === "all" ? " is-on" : ""}`}
+                    onClick={() => setTabFilter("all")}
+                  >
+                    All tabs <strong>{totalTabCount}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={tabFilter === "edit"}
+                    className={`tab-access-count is-edit${tabFilter === "edit" ? " is-on" : ""}`}
+                    onClick={() => setTabFilter("edit")}
+                  >
+                    {editCount} allowed
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={tabFilter === "read"}
+                    className={`tab-access-count is-read${tabFilter === "read" ? " is-on" : ""}`}
+                    onClick={() => setTabFilter("read")}
+                  >
+                    {readCount} read only
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={tabFilter === "none"}
+                    className={`tab-access-count is-hidden${tabFilter === "none" ? " is-on" : ""}`}
+                    onClick={() => setTabFilter("none")}
+                  >
+                    {hiddenCount} not allowed
+                  </button>
+                </div>
                 <div className="tab-access-bulk">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccessReport(null);
-                      setDraftModes(Object.fromEntries(ASSIGNABLE_ADMIN_TABS.map((tab) => [tab, "edit"])));
-                    }}
-                  >
-                    All edit
+                  <button type="button" className="is-edit" onClick={() => setEveryTabMode("edit")}>
+                    Allow every tab
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccessReport(null);
-                      setDraftModes(Object.fromEntries(ASSIGNABLE_ADMIN_TABS.map((tab) => [tab, "read"])));
-                    }}
-                  >
-                    All read
+                  <button type="button" className="is-read" onClick={() => setEveryTabMode("read")}>
+                    Read only every tab
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccessReport(null);
-                      setDraftModes({});
-                    }}
-                  >
-                    Clear
+                  <button type="button" className="is-none" onClick={() => setEveryTabMode("none")}>
+                    Hide every tab
                   </button>
                 </div>
               </div>
+              <input
+                className="tab-access-search"
+                value={tabQuery}
+                onChange={(event) => setTabQuery(event.target.value)}
+                placeholder="Find a tab"
+                aria-label="Find a tab"
+              />
             </div>
             <div className="tab-access-body">
-              {TAB_ACCESS_GROUPS.map((group) => (
-                <section key={group.label}>
-                  <h4 className="tab-access-group">{group.label}</h4>
+              {allowedEditRows.length + allowedReadRows.length > 0 ? (
+                <section>
+                  <h4 className="tab-access-group is-allowed">Allowed</h4>
                   <div className="tab-access-grid">
-                    {group.tabs.map((tab) => {
-                      const mode = draftModes[tab] ?? "none";
-                      return (
-                        <div key={tab} className={`tab-access-row is-${mode}`}>
-                          <span className="tab-access-name">{tabAccessLabel(tab)}</span>
-                          <div className="tab-access-switch" role="group" aria-label={tabAccessLabel(tab)}>
-                            {(
-                              [
-                                ["none", "None"],
-                                ["read", "Read"],
-                                ["edit", "Edit"],
-                              ] as const
-                            ).map(([value, label]) => (
-                              <button
-                                key={value}
-                                type="button"
-                                aria-pressed={mode === value}
-                                onClick={() => setDraftTabMode(tab, value)}
-                                className={`tab-access-choice is-${value}${mode === value ? " is-on" : ""}`}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
+                    {[...allowedEditRows, ...allowedReadRows].map((tab) => (
+                      <TabAccessRow
+                        key={tab}
+                        tab={tab}
+                        mode={tabMode(tab)}
+                        onChange={(mode) => setDraftTabMode(tab, mode)}
+                      />
+                    ))}
                   </div>
                 </section>
-              ))}
+              ) : null}
+              {hiddenTabRows.length > 0 ? (
+                <section>
+                  <h4 className="tab-access-group is-hidden">Not allowed</h4>
+                  <div className="tab-access-grid">
+                    {hiddenTabRows.map((tab) => (
+                      <TabAccessRow
+                        key={tab}
+                        tab={tab}
+                        mode="none"
+                        onChange={(mode) => setDraftTabMode(tab, mode)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+              {allowedEditRows.length + allowedReadRows.length + hiddenTabRows.length === 0 ? (
+                <p className="tab-access-empty">No tabs match this filter.</p>
+              ) : null}
             </div>
             {accessReport ? <AccessReport report={accessReport} /> : null}
             <div className="tab-access-foot">
@@ -1323,8 +1351,8 @@ export default function ManageAdminsContent({
                   setAccessReport(
                     checkAssignedTabAccess({
                       role: permissionsAdmin.role,
-                      modes: draftModes,
-                      sidebarTabs: ACCESS_CHECK_TABS,
+                      modes: onlyGrantableModes(draftModes),
+                      sidebarTabs: adminNavTabNames(),
                     }),
                   )
                 }

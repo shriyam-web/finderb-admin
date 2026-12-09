@@ -16,8 +16,11 @@ import {
   allowedTabsFromModes,
   modesFromAllowedTabs,
   effectiveTabModes,
+  draftGrantableModes,
+  onlyGrantableModes,
   type AdminAccessSession,
 } from "./adminTabAccess";
+import { grantableAdminTabs, isLockedAdminTab } from "./adminTabCatalog";
 import {
   clampLockoutSeconds,
   formatLockModalBody,
@@ -464,5 +467,48 @@ assert.equal(
   assert.equal(developer.developerSeesEverything, true);
   assert.ok(developer.visibleButNotAssigned.includes("News"));
 }
+
+assert.equal(grantableAdminTabs().includes("Paid Positioning Requests"), true);
+assert.equal(grantableAdminTabs().includes("Manage Admins"), false);
+assert.equal(grantableAdminTabs().includes("News"), false);
+assert.equal(grantableAdminTabs().includes("FinderB E-commerce"), false);
+assert.equal(isLockedAdminTab("Manage Admins"), true);
+for (const tab of [
+  "Merchant Support Login",
+  "Reviews",
+  "Reported Businesses",
+  "Change Requests",
+  "Ownership Requests",
+  "Job Reports",
+  "Site Configurations",
+  "Paid Positioning Requests",
+]) {
+  assert.equal(grantableAdminTabs().includes(tab), true, tab);
+}
+
+const openController = draftGrantableModes({
+  role: "controller",
+  allowed_tabs: null,
+  allowed_tab_modes: null,
+});
+assert.equal(openController.Dashboard, "edit");
+assert.equal(openController["Paid Positioning Requests"], undefined);
+assert.equal(openController.Reviews, undefined);
+assert.equal(openController["Manage Admins"], undefined);
+assert.equal(
+  draftGrantableModes({ role: "developer", allowed_tabs: null, allowed_tab_modes: null })[
+    "Paid Positioning Requests"
+  ],
+  "edit",
+);
+assert.deepEqual(
+  onlyGrantableModes({
+    "Manage Admins": "edit",
+    News: "edit",
+    "Paid Positioning Requests": "read",
+    Blogs: "edit",
+  }),
+  { "Paid Positioning Requests": "read", Blogs: "edit" },
+);
 
 console.log("adminTabAccess tests: all passed");

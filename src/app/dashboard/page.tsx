@@ -124,6 +124,7 @@ import {
   visibleSidebarTabs,
   type TabAccessMode,
 } from "../../lib/adminTabAccess";
+import { ADMIN_NAV_GROUPS } from "../../lib/adminTabCatalog";
 import {
   DEFAULT_LOCK_MODAL_COPY,
   LOCK_MODAL_ROW_ID,
@@ -1134,47 +1135,7 @@ function allSidebarTabNames(): string[] {
   return names;
 }
 
-const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
-  {
-    label: "Home",
-    items: [
-      "Dashboard",
-      "Users",
-      {
-        name: "Merchants",
-        children: [
-          {
-            name: "Business Onboarding",
-            label: "Merchant Onboarding Form",
-          },
-          { name: "Quick Onboard", label: "Quick Onboard" },
-        ],
-      },
-    ],
-  },
-  {
-    label: "Requests",
-    items: [
-      "Merchant Support Login",
-      "Leads",
-      "Reviews",
-      "Reported Businesses",
-      "Change Requests",
-      "Ownership Requests",
-      "Ads Request",
-      "Paid Positioning Requests",
-    ],
-  },
-  { label: "Payments", items: ["Payments & Subscriptions", "Business Promotions"] },
-  { label: "Jobs", items: ["FinderB Jobs", "Job Reports"] },
-  {
-    label: "Content",
-    items: ["Categories", "Blogs", "YouTube Playlists", "Tourist Places"],
-  },
-  { label: "Broadcasts", items: ["Broadcasts", "Broadcast Email"] },
-  { label: "Platform", items: ["Site Configurations", "Settings", "Manage Admins"] },
-  { label: "Inactive", items: ["News", "Movies", "FinderB E-commerce"] },
-];
+const NAV_GROUPS: { label: string; items: NavEntry[] }[] = ADMIN_NAV_GROUPS;
 
 function sidebarReportTabs(): { name: string; label: string }[] {
   const tabs: { name: string; label: string }[] = [];

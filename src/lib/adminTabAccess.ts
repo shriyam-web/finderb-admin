@@ -1,5 +1,10 @@
 /** Per-tab access modes for admin / super_admin accounts. */
 
+import {
+  grantableAdminTabs,
+  isLockedAdminTab,
+} from "./adminTabCatalog";
+
 export type TabAccessMode = "none" | "read" | "edit";
 
 export type AdminAccessSession = {
@@ -301,4 +306,51 @@ export function checkAssignedTabAccess(input: {
     visibleButNotAssigned,
     modeMismatch,
   };
+}
+
+/** Drop locked and unknown tabs so a saved list cannot open them. */
+export function onlyGrantableModes(
+  modes: Record<string, TabAccessMode>,
+): Record<string, "read" | "edit"> {
+  const allowed = new Set(grantableAdminTabs());
+  const out: Record<string, "read" | "edit"> = {};
+  for (const [tab, mode] of Object.entries(sanitizeTabModes(modes))) {
+    if (!allowed.has(tab) || isLockedAdminTab(tab)) continue;
+    if (mode === "read" || mode === "edit") out[tab] = mode;
+  }
+  return out;
+}
+
+/**
+ * What the Tab access window should show before anyone clicks.
+ * A controller with no saved list keeps the tabs they already open.
+ * Opt-in tabs stay closed until they are turned on here.
+ */
+export function draftGrantableModes(input: {
+  role?: string | null;
+  allowed_tabs?: string[] | null;
+  allowed_tab_modes?: Record<string, TabAccessMode> | null;
+}): Record<string, "read" | "edit"> {
+  const untouched =
+    input.allowed_tab_modes == null &&
+    (input.allowed_tabs == null || input.allowed_tabs.length === 0);
+  if (isDeveloperRole(input.role) && untouched) {
+    return Object.fromEntries(
+      grantableAdminTabs().map((tab) => [tab, "edit" as const]),
+    );
+  }
+  const unrestrictedController = input.role === "controller" && untouched;
+  if (unrestrictedController) {
+    const out: Record<string, "read" | "edit"> = {};
+    for (const tab of grantableAdminTabs()) {
+      const mode = resolveTabAccess({ role: "controller" }, tab);
+      if (mode === "read" || mode === "edit") out[tab] = mode;
+    }
+    return out;
+  }
+  const { allowed_tab_modes } = normalizeAccessFields(
+    input.allowed_tabs,
+    input.allowed_tab_modes,
+  );
+  return onlyGrantableModes(allowed_tab_modes);
 }
