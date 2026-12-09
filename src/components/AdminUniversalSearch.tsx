@@ -12,6 +12,7 @@ import {
   type SearchHit,
 } from "../lib/adminSearch";
 import Momo, { type MomoMood } from "./Momo";
+import { adminTabLabel } from "../lib/adminTabCatalog";
 
 type Row = Record<string, unknown>;
 
@@ -1121,7 +1122,7 @@ export default function AdminUniversalSearch({
                               </span>
                             ) : null}
                           </span>
-                          <span className="admin-universal-search-tab">{hit.tab}</span>
+                          <span className="admin-universal-search-tab">{adminTabLabel(hit.tab)}</span>
                         </button>
                       ))}
                     </>

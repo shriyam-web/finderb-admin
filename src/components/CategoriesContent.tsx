@@ -1057,7 +1057,7 @@ export default function CategoriesContent({
     <div className="space-y-4 font-sans antialiased">
       <div className="flex flex-col justify-between gap-3 px-0.5 sm:flex-row sm:items-end">
         <div>
-          <h1 className="admin-page-title">Category Catalog</h1>
+          <h1 className="admin-page-title">Category & Business Rankings</h1>
           <p className="admin-page-subtitle">
             Parent Category (folder) → Category (merchants) → Subcategory (specific type).
           </p>
@@ -1073,7 +1073,7 @@ export default function CategoriesContent({
         )}
         {!canManage && (
           <p className="text-xs text-slate-500">
-            View only — ask Controller for Edit on Categories.
+            View only — ask for Edit on Category & Business Rankings.
           </p>
         )}
       </div>

@@ -58,6 +58,7 @@ export const LOCKED_ADMIN_TABS = [
 
 const TAB_LABELS: Record<string, string> = {
   Broadcasts: "Broadcast Notification",
+  Categories: "Category & Business Rankings",
 };
 
 export function isLockedAdminTab(name: string): boolean {

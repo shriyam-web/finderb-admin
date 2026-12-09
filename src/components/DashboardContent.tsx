@@ -586,7 +586,7 @@ export default function DashboardContent({
         )}
         {canAccessTab("Categories") && (
           <MiniMetric
-            label="Categories"
+            label="Category & Business Rankings"
             value={stats.content.categories}
             hint={`${stats.content.blogs} blogs · ${stats.content.jobs} jobs`}
             onClick={() => setActiveTab("Categories")}
@@ -860,8 +860,8 @@ export default function DashboardContent({
           )}
           {canAccessTab("Categories") && (
             <QuickLink
-              label="Categories"
-              description="Marketplace taxonomy and slots"
+              label="Category & Business Rankings"
+              description="Categories, sponsored positions, and banners"
               icon={Layers}
               onClick={() => setActiveTab("Categories")}
             />

@@ -124,7 +124,7 @@ import {
   visibleSidebarTabs,
   type TabAccessMode,
 } from "../../lib/adminTabAccess";
-import { ADMIN_NAV_GROUPS } from "../../lib/adminTabCatalog";
+import { ADMIN_NAV_GROUPS, adminTabLabel } from "../../lib/adminTabCatalog";
 import {
   DEFAULT_LOCK_MODAL_COPY,
   LOCK_MODAL_ROW_ID,
@@ -1142,10 +1142,10 @@ function sidebarReportTabs(): { name: string; label: string }[] {
   for (const group of NAV_GROUPS) {
     for (const entry of group.items) {
       if (isNavBranch(entry)) {
-        tabs.push({ name: entry.name, label: entry.name });
+        tabs.push({ name: entry.name, label: adminTabLabel(entry.name) });
         for (const child of entry.children) tabs.push({ name: child.name, label: child.label });
       } else {
-        tabs.push({ name: entry, label: entry });
+        tabs.push({ name: entry, label: adminTabLabel(entry) });
       }
     }
   }
@@ -3776,7 +3776,7 @@ export default function Dashboard() {
                 );
               }
               if (!menuByName.has(entry)) return false;
-              return matchesQuery(entry);
+              return matchesQuery(entry, adminTabLabel(entry));
             });
             if (visibleEntries.length === 0) return null;
 
@@ -3861,8 +3861,7 @@ export default function Dashboard() {
                 <div className="space-y-px">
                   {visibleEntries.map((entry) => {
                     if (!isNavBranch(entry)) {
-                      const leaf = menuByName.get(entry) as { label?: string } | undefined;
-                      return renderLeaf(entry, leaf?.label || entry);
+                      return renderLeaf(entry, adminTabLabel(entry));
                     }
 
                     const parentItem =
@@ -4079,7 +4078,7 @@ export default function Dashboard() {
                   FinderB
                 </button>
                 <span className="text-slate-300">/</span>
-                <span className="admin-breadcrumb-current">{activeTab}</span>
+                <span className="admin-breadcrumb-current">{adminTabLabel(activeTab)}</span>
               </div>
             </div>
             <div className="admin-topbar-actions">
