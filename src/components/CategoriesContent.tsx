@@ -44,6 +44,7 @@ type MerchantLite = {
   id: string;
   name: string;
   category: string;
+  city?: string | null;
 };
 
 type Kind = 0 | 1 | 2;

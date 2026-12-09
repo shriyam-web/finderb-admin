@@ -15,13 +15,14 @@ import {
   type CategoryRef,
 } from "../lib/categoryLabel";
 
-type MerchantLite = { id: string; name: string; category: string };
+type MerchantLite = { id: string; name: string; category: string; city?: string | null };
 type Surface = "home" | "results";
 
 type SlotDraft = {
   businessId: string;
   active: boolean;
   allowDuplicate: boolean;
+  startsAt: string;
   expiresAt: string;
 };
 
@@ -69,6 +70,7 @@ function emptySlots(): Record<Surface, SlotDraft[]> {
     businessId: "",
     active: true,
     allowDuplicate: false,
+    startsAt: "",
     expiresAt: "",
   });
   return {
@@ -127,11 +129,65 @@ function categoryLabels(value: string) {
   return labels.length ? labels.join(", ") : "no category";
 }
 
+function formatWhen(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function isPast(value: string) {
+  if (!value) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && time <= Date.now();
+}
+
+function isFuture(value: string) {
+  if (!value) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && time > Date.now();
+}
+
+function slotStatus(slot: SlotDraft): { key: string; label: string } {
+  if (!slot.businessId.trim()) return { key: "empty", label: "Empty" };
+  if (!slot.active) return { key: "inactive", label: "Inactive" };
+  if (isFuture(slot.startsAt)) return { key: "scheduled", label: `Starts ${formatWhen(slot.startsAt)}` };
+  if (isPast(slot.expiresAt)) return { key: "expired", label: `Expired ${formatWhen(slot.expiresAt)}` };
+  return { key: "live", label: "Occupied" };
+}
+
+function duplicatePosition(slots: SlotDraft[], index: number) {
+  const slot = slots[index];
+  const businessId = slot.businessId.trim();
+  if (!businessId || !slot.active || slot.allowDuplicate || isPast(slot.expiresAt)) return null;
+  for (let otherIndex = 0; otherIndex < slots.length; otherIndex += 1) {
+    if (otherIndex === index) continue;
+    const other = slots[otherIndex];
+    if (other.businessId.trim() !== businessId) continue;
+    if (!other.active || other.allowDuplicate || isPast(other.expiresAt)) continue;
+    return otherIndex + 1;
+  }
+  return null;
+}
+
+function invalidWindow(slot: SlotDraft) {
+  if (!slot.startsAt || !slot.expiresAt) return false;
+  const start = Date.parse(slot.startsAt);
+  const end = Date.parse(slot.expiresAt);
+  return Number.isFinite(start) && Number.isFinite(end) && end <= start;
+}
+
 function BusinessPicker({
   field,
   merchant,
   categoryName,
   inCategory,
+  categoryOnly,
   canManage,
   query,
   open,
@@ -147,6 +203,7 @@ function BusinessPicker({
   merchant: MerchantLite | undefined;
   categoryName: string;
   inCategory: (merchant: MerchantLite) => boolean;
+  categoryOnly: boolean;
   canManage: boolean;
   query: string;
   open: boolean;
@@ -163,7 +220,10 @@ function BusinessPicker({
     <div className="space-y-1.5">
       {merchant ? (
         <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2">
-          <p className="text-xs font-medium text-slate-900">{merchant.name}</p>
+          <p className="text-xs font-medium text-slate-900">
+            {merchant.name}
+            {merchant.city ? ` · ${merchant.city}` : ""}
+          </p>
           <p className="truncate font-mono text-[11px] text-slate-600">{merchant.id}</p>
         </div>
       ) : null}
@@ -183,7 +243,7 @@ function BusinessPicker({
           onChange={(event) => onQuery(event.target.value)}
           onFocus={onOpen}
           onBlur={onClose}
-          placeholder="Name or business id"
+          placeholder="Name, city, or business id"
           className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400"
         />
         {merchant ? (
@@ -202,8 +262,10 @@ function BusinessPicker({
           {results.length === 0 ? (
             <p className="px-2.5 py-2 text-xs text-slate-600">
               {query.trim()
-                ? "No business matches that name or id."
-                : `No businesses are in ${categoryName} yet. Type a name or id to search every business.`}
+                ? "No business matches that name, city, or id."
+                : categoryOnly
+                  ? `No businesses are in ${categoryName} yet. Turn off Only this category to search every business.`
+                  : "Type a name, city, or business id."}
             </p>
           ) : (
             results.map((item) => {
@@ -220,7 +282,9 @@ function BusinessPicker({
                     <span className="min-w-0">
                       <span className="block text-xs font-medium text-slate-900">{item.name}</span>
                       <span className="block truncate font-mono text-[10px] text-slate-500">{item.id}</span>
-                      <span className="block truncate text-[11px] text-slate-600">{categoryLabels(item.category)}</span>
+                      <span className="block truncate text-[11px] text-slate-600">
+                        {[item.city, categoryLabels(item.category)].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
                     <span
                       className={`sponsor-pick-tag ${sameCategory ? "is-same" : "is-other"}`}
@@ -261,6 +325,7 @@ const CategorySponsorshipEditor = forwardRef<
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState<Record<string, string>>({});
   const [openField, setOpenField] = useState<string | null>(null);
+  const [onlyThisCategory, setOnlyThisCategory] = useState(true);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -272,7 +337,7 @@ const CategorySponsorshipEditor = forwardRef<
       const [placementRes, bannerRes, categoryRes] = await Promise.all([
         supabase
           .from("category_sponsored_placements")
-          .select("surface, position, business_id, active, allow_duplicate, expires_at")
+          .select("surface, position, business_id, active, allow_duplicate, starts_at, expires_at")
           .eq("category_id", categoryId),
         supabase
           .from("category_sponsored_banners")
@@ -304,6 +369,7 @@ const CategorySponsorshipEditor = forwardRef<
           businessId: row.business_id || "",
           active: row.active !== false,
           allowDuplicate: Boolean(row.allow_duplicate),
+          startsAt: toLocalInput(row.starts_at),
           expiresAt: toLocalInput(row.expires_at),
         };
       }
@@ -349,12 +415,15 @@ const CategorySponsorshipEditor = forwardRef<
 
   function merchantResults(term: string) {
     const q = term.trim().toLowerCase();
-    const pool = q
-      ? merchants.filter(
-          (merchant) =>
-            merchant.name.toLowerCase().includes(q) || merchant.id.toLowerCase().includes(q),
-        )
-      : merchants.filter((merchant) => inCategory(merchant));
+    const pool = merchants.filter((merchant) => {
+      if (onlyThisCategory && !inCategory(merchant)) return false;
+      if (!q) return onlyThisCategory;
+      return (
+        merchant.name.toLowerCase().includes(q) ||
+        merchant.id.toLowerCase().includes(q) ||
+        (merchant.city || "").toLowerCase().includes(q)
+      );
+    });
     const sorted = [...pool].sort((a, b) => {
       const rank = Number(inCategory(b)) - Number(inCategory(a));
       if (rank !== 0) return rank;
@@ -409,8 +478,15 @@ const CategorySponsorshipEditor = forwardRef<
     save: async () => {
       if (!canManage) return { ok: false };
       try {
-        slotError(slots.home, "Home");
-        slotError(slots.results, "Category results");
+        for (const surface of ["home", "results"] as const) {
+          const label = surface === "home" ? "Home" : "Category results";
+          slots[surface].forEach((slot, index) => {
+            if (invalidWindow(slot)) {
+              throw new Error(`${label} position ${index + 1} must expire after it starts.`);
+            }
+          });
+          slotError(slots[surface], label);
+        }
         const active = banners.filter((banner) => banner.active);
         if (active.length > 3) {
           throw new Error("Only 3 banners can be active in one category.");
@@ -454,6 +530,7 @@ const CategorySponsorshipEditor = forwardRef<
               business_id: slot.businessId.trim(),
               active: slot.active,
               allow_duplicate: slot.allowDuplicate,
+              starts_at: fromLocalInput(slot.startsAt),
               expires_at: fromLocalInput(slot.expiresAt),
               updated_at: now,
             },
@@ -494,6 +571,7 @@ const CategorySponsorshipEditor = forwardRef<
 
       const liveResults = slots.results.map((slot) => {
         if (!slot.businessId.trim() || !slot.active) return null;
+        if (isFuture(slot.startsAt)) return null;
         if (slot.expiresAt) {
           const end = Date.parse(slot.expiresAt);
           if (Number.isFinite(end) && end <= Date.now()) return null;
@@ -521,14 +599,45 @@ const CategorySponsorshipEditor = forwardRef<
 
   return (
     <div className="space-y-4">
-      {error ? (
-        <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>
-      ) : null}
+      {error ? <p className="sponsor-panel-error">{error}</p> : null}
+      <label className="sponsor-category-toggle">
+        <input
+          type="checkbox"
+          checked={onlyThisCategory}
+          onChange={(event) => setOnlyThisCategory(event.target.checked)}
+        />
+        Only this category
+        <span>Search stays inside {categoryName} until this is turned off.</span>
+      </label>
       {SURFACES.map((surface) => (
         <section key={surface.id} className="space-y-2">
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{surface.title}</h3>
-            <p className="text-[11px] text-slate-400">{surface.hint}</p>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{surface.title}</h3>
+              <p className="text-[11px] text-slate-400">{surface.hint}</p>
+            </div>
+            {surface.id === "results" ? (
+              <button
+                type="button"
+                disabled={!canManage}
+                className="sponsor-copy-btn"
+                onClick={() => {
+                  const filled = slots.results.some((slot) => slot.businessId.trim());
+                  if (
+                    filled &&
+                    !confirm("Replace the category and search positions with the home screen positions?")
+                  ) {
+                    return;
+                  }
+                  setSlots((current) => ({
+                    ...current,
+                    results: current.home.map((slot) => ({ ...slot })),
+                  }));
+                }}
+              >
+                Copy from Home
+              </button>
+            ) : null}
           </div>
           <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {slots[surface.id].map((slot, index) => {
@@ -536,11 +645,13 @@ const CategorySponsorshipEditor = forwardRef<
               const occupied = Boolean(slot.businessId);
               const merchant = merchants.find((item) => item.id === slot.businessId);
               const results = merchantResults(search[field] || "");
+              const status = slotStatus(slot);
+              const duplicate = duplicatePosition(slots[surface.id], index);
               return (
                 <div key={field} className="space-y-2 p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-teal-700">
-                      #{index + 1} · {occupied ? "Occupied" : "Empty"}
+                    <span className={`sponsor-slot-status is-${status.key}`}>
+                      #{index + 1} · {status.label}
                     </span>
                     <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
                       <input
@@ -557,6 +668,7 @@ const CategorySponsorshipEditor = forwardRef<
                     merchant={merchant}
                     categoryName={categoryName}
                     inCategory={inCategory}
+                    categoryOnly={onlyThisCategory}
                     canManage={canManage}
                     query={search[field] || ""}
                     open={openField === field}
@@ -578,6 +690,7 @@ const CategorySponsorshipEditor = forwardRef<
                         businessId: "",
                         active: true,
                         allowDuplicate: false,
+                        startsAt: "",
                         expiresAt: "",
                       });
                       setSearch((current) => ({ ...current, [field]: "" }));
@@ -589,7 +702,25 @@ const CategorySponsorshipEditor = forwardRef<
                       Saved business {slot.businessId} is not in the current business list. You can keep it or clear it.
                     </p>
                   ) : null}
+                  {duplicate ? (
+                    <p className="sponsor-category-warn">
+                      This business is already in position {duplicate}. Turn on “Allow this business in another position”, or pick a different business.
+                    </p>
+                  ) : null}
+                  {invalidWindow(slot) ? (
+                    <p className="sponsor-category-warn">The expiry has to be after the start.</p>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-3">
+                    <label className="text-[11px] text-slate-500">
+                      Starts
+                      <input
+                        type="datetime-local"
+                        value={slot.startsAt}
+                        disabled={!canManage}
+                        onChange={(event) => updateSlot(surface.id, index, { startsAt: event.target.value })}
+                        className="sponsor-datetime"
+                      />
+                    </label>
                     <label className="text-[11px] text-slate-500">
                       Expires
                       <input
@@ -597,7 +728,7 @@ const CategorySponsorshipEditor = forwardRef<
                         value={slot.expiresAt}
                         disabled={!canManage}
                         onChange={(event) => updateSlot(surface.id, index, { expiresAt: event.target.value })}
-                        className="ml-2 rounded-md border border-slate-200 px-2 py-1 text-[11px]"
+                        className="sponsor-datetime"
                       />
                     </label>
                     <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
@@ -713,6 +844,7 @@ const CategorySponsorshipEditor = forwardRef<
                     merchant={merchant}
                     categoryName={categoryName}
                     inCategory={inCategory}
+                    categoryOnly={onlyThisCategory}
                     canManage={canManage}
                     query={search[field] || ""}
                     open={openField === field}

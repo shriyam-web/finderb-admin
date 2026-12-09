@@ -5786,3 +5786,115 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #451a03 !important;
   color: #fef3c7 !important;
 }
+
+.sponsor-panel-error {
+  margin: 0;
+  border-radius: 0.5rem;
+  border: 1px solid #be123c;
+  background: #fff1f2;
+  color: #881337;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.sponsor-category-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.55rem;
+  color: #0f172a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sponsor-category-toggle span {
+  font-weight: 500;
+  color: #475569;
+}
+
+.sponsor-copy-btn,
+.sponsor-datetime {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.4rem;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.sponsor-copy-btn {
+  padding: 0.35rem 0.55rem;
+  cursor: pointer;
+}
+
+.sponsor-copy-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sponsor-datetime {
+  margin-left: 0.4rem;
+  padding: 0.2rem 0.4rem;
+  font-weight: 500;
+}
+
+.sponsor-slot-status {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sponsor-slot-status.is-empty,
+.sponsor-slot-status.is-inactive {
+  color: #475569;
+}
+
+.sponsor-slot-status.is-live {
+  color: #166534;
+}
+
+.sponsor-slot-status.is-scheduled {
+  color: #9a3412;
+}
+
+.sponsor-slot-status.is-expired {
+  color: #9f1239;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-panel-error {
+  background: #4c0519 !important;
+  border-color: #fb7185 !important;
+  color: #ffe4e6 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-category-toggle {
+  color: #f8fafc !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-category-toggle span {
+  color: #cbd5e1 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-copy-btn,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-datetime {
+  background: #141414 !important;
+  border-color: rgba(248, 250, 252, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-slot-status.is-empty,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-slot-status.is-inactive {
+  color: #cbd5e1 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-slot-status.is-live {
+  color: #86efac !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-slot-status.is-scheduled {
+  color: #fdba74 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-slot-status.is-expired {
+  color: #fda4af !important;
+}
