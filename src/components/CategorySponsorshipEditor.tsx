@@ -1,0 +1,633 @@
+"use client";
+
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from "react";
+import { createClient } from "../../utils/supabase/client";
+import { uploadAdminImage } from "../utils/cloudinary";
+
+type MerchantLite = { id: string; name: string; category: string };
+type Surface = "home" | "results";
+
+type SlotDraft = {
+  businessId: string;
+  active: boolean;
+  allowDuplicate: boolean;
+  expiresAt: string;
+};
+
+type BannerDraft = {
+  key: string;
+  id?: string;
+  imageUrl: string;
+  businessId: string;
+  active: boolean;
+};
+
+export type SponsorshipSaveResult =
+  | {
+      ok: true;
+      patch: {
+        position_1_business_id: string | null;
+        position_2_business_id: string | null;
+        position_3_business_id: string | null;
+        position_4_business_id: null;
+        position_5_business_id: null;
+        fixedSlots: number;
+      };
+    }
+  | { ok: false };
+
+export type SponsorshipEditorHandle = {
+  save: () => Promise<SponsorshipSaveResult>;
+};
+
+const SURFACES: { id: Surface; title: string; hint: string }[] = [
+  {
+    id: "home",
+    title: "Home screen",
+    hint: "Positions inside the category row on the home screen.",
+  },
+  {
+    id: "results",
+    title: "Category and search results",
+    hint: "Positions when someone opens this category or searches it.",
+  },
+];
+
+function emptySlots(): Record<Surface, SlotDraft[]> {
+  const blank = (): SlotDraft => ({
+    businessId: "",
+    active: true,
+    allowDuplicate: false,
+    expiresAt: "",
+  });
+  return {
+    home: [blank(), blank(), blank()],
+    results: [blank(), blank(), blank()],
+  };
+}
+
+function toLocalInput(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromLocalInput(value: string) {
+  if (!value.trim()) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
+function missingTable(error: { message?: string; code?: string } | null) {
+  const msg = `${error?.code || ""} ${error?.message || ""}`.toLowerCase();
+  return (
+    msg.includes("42p01") ||
+    msg.includes("pgrst205") ||
+    msg.includes("does not exist") ||
+    msg.includes("schema cache") ||
+    msg.includes("could not find")
+  );
+}
+
+function slotError(slots: SlotDraft[], label: string) {
+  const seen = new Map<string, number>();
+  slots.forEach((slot, index) => {
+    const businessId = slot.businessId.trim();
+    if (!businessId || !slot.active) return;
+    if (slot.expiresAt) {
+      const end = Date.parse(slot.expiresAt);
+      if (Number.isFinite(end) && end <= Date.now()) return;
+    }
+    const previous = seen.get(businessId);
+    if (previous && !slot.allowDuplicate) {
+      throw new Error(
+        `${label} position ${index + 1} uses a business already in position ${previous}. Allow it in another position, or pick a different business.`,
+      );
+    }
+    if (!seen.has(businessId)) seen.set(businessId, index + 1);
+  });
+}
+
+const CategorySponsorshipEditor = forwardRef<
+  SponsorshipEditorHandle,
+  { categoryId: string; merchants: MerchantLite[]; canManage: boolean }
+>(function CategorySponsorshipEditor({ categoryId, merchants, canManage }, ref) {
+  const [slots, setSlots] = useState(emptySlots);
+  const [banners, setBanners] = useState<BannerDraft[]>([]);
+  const [removedBannerIds, setRemovedBannerIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState<Record<string, string>>({});
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      const supabase = createClient();
+      const [placementRes, bannerRes, categoryRes] = await Promise.all([
+        supabase
+          .from("category_sponsored_placements")
+          .select("surface, position, business_id, active, allow_duplicate, expires_at")
+          .eq("category_id", categoryId),
+        supabase
+          .from("category_sponsored_banners")
+          .select("id, image_url, business_id, active, sort_order")
+          .eq("category_id", categoryId)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("categories")
+          .select("position_1_business_id, position_2_business_id, position_3_business_id")
+          .eq("id", categoryId)
+          .maybeSingle(),
+      ]);
+      if (cancelled) return;
+      if (missingTable(placementRes.error) || missingTable(bannerRes.error)) {
+        setError(
+          "Sponsored rankings are not in the database yet. Apply supabase/category_sponsorships.sql, then reload.",
+        );
+        setLoading(false);
+        return;
+      }
+      if (placementRes.error) setError(placementRes.error.message);
+      if (bannerRes.error) setError(bannerRes.error.message);
+      const next = emptySlots();
+      for (const row of placementRes.data ?? []) {
+        const surface = row.surface === "home" ? "home" : row.surface === "results" ? "results" : null;
+        const position = Number(row.position);
+        if (!surface || position < 1 || position > 3) continue;
+        next[surface][position - 1] = {
+          businessId: row.business_id || "",
+          active: row.active !== false,
+          allowDuplicate: Boolean(row.allow_duplicate),
+          expiresAt: toLocalInput(row.expires_at),
+        };
+      }
+      const hasSaved = (placementRes.data ?? []).length > 0;
+      if (!hasSaved && categoryRes.data) {
+        [1, 2, 3].forEach((position) => {
+          const businessId = categoryRes.data?.[`position_${position}_business_id` as "position_1_business_id"] || "";
+          if (!businessId) return;
+          next.home[position - 1].businessId = businessId;
+          next.results[position - 1].businessId = businessId;
+        });
+      }
+      setSlots(next);
+      setBanners(
+        (bannerRes.data ?? []).map((row) => ({
+          key: row.id,
+          id: row.id,
+          imageUrl: row.image_url || "",
+          businessId: row.business_id || "",
+          active: row.active !== false,
+        })),
+      );
+      setRemovedBannerIds([]);
+      setLoading(false);
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [categoryId]);
+
+  const merchantName = useMemo(() => {
+    const names = new Map(merchants.map((merchant) => [merchant.id, merchant.name]));
+    return (id: string) => names.get(id) || "";
+  }, [merchants]);
+
+  const activeBannerCount = banners.filter((banner) => banner.active).length;
+
+  function updateSlot(surface: Surface, index: number, patch: Partial<SlotDraft>) {
+    setSlots((current) => {
+      const next = { ...current, [surface]: current[surface].map((slot) => ({ ...slot })) };
+      next[surface][index] = { ...next[surface][index], ...patch };
+      return next;
+    });
+  }
+
+  function filteredMerchants(term: string) {
+    const q = term.trim().toLowerCase();
+    if (!q) return [];
+    return merchants
+      .filter(
+        (merchant) =>
+          merchant.name.toLowerCase().includes(q) || merchant.id.toLowerCase().includes(q),
+      )
+      .slice(0, 6);
+  }
+
+  async function uploadBanner(file: File, key: string) {
+    if (!canManage) return;
+    try {
+      setUploadingKey(key);
+      const url = await uploadAdminImage(file, "Categories");
+      setBanners((current) =>
+        current.map((banner) => (banner.key === key ? { ...banner, imageUrl: url } : banner)),
+      );
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Upload failed");
+    } finally {
+      setUploadingKey(null);
+    }
+  }
+
+  function addBanner() {
+    if (activeBannerCount >= 3) {
+      setError("Only 3 banners can be active. Deactivate one before adding another active banner.");
+      return;
+    }
+    setError(null);
+    setBanners((current) => [
+      ...current,
+      {
+        key: `new-${Date.now()}`,
+        imageUrl: "",
+        businessId: "",
+        active: true,
+      },
+    ]);
+  }
+
+  useImperativeHandle(ref, () => ({
+    save: async () => {
+      if (!canManage) return { ok: false };
+      try {
+        slotError(slots.home, "Home");
+        slotError(slots.results, "Category results");
+        const active = banners.filter((banner) => banner.active);
+        if (active.length > 3) {
+          throw new Error("Only 3 banners can be active in one category.");
+        }
+        for (const banner of banners) {
+          if (!banner.businessId.trim()) throw new Error("Choose the business profile each banner opens.");
+          if (!banner.imageUrl.trim() || banner.imageUrl === "Not Set") {
+            throw new Error("Upload an image for each banner.");
+          }
+        }
+      } catch (validationError) {
+        const message = validationError instanceof Error ? validationError.message : "Check the sponsored settings.";
+        setError(message);
+        return { ok: false };
+      }
+
+      const supabase = createClient();
+      const now = new Date().toISOString();
+      for (const surface of ["home", "results"] as const) {
+        for (let index = 0; index < 3; index += 1) {
+          const slot = slots[surface][index];
+          const position = index + 1;
+          if (!slot.businessId.trim()) {
+            const removed = await supabase
+              .from("category_sponsored_placements")
+              .delete()
+              .eq("category_id", categoryId)
+              .eq("surface", surface)
+              .eq("position", position);
+            if (removed.error && !missingTable(removed.error)) {
+              setError(removed.error.message);
+              return { ok: false };
+            }
+            continue;
+          }
+          const saved = await supabase.from("category_sponsored_placements").upsert(
+            {
+              category_id: categoryId,
+              surface,
+              position,
+              business_id: slot.businessId.trim(),
+              active: slot.active,
+              allow_duplicate: slot.allowDuplicate,
+              expires_at: fromLocalInput(slot.expiresAt),
+              updated_at: now,
+            },
+            { onConflict: "category_id,surface,position" },
+          );
+          if (saved.error) {
+            setError(saved.error.message);
+            return { ok: false };
+          }
+        }
+      }
+
+      for (const id of removedBannerIds) {
+        const removed = await supabase.from("category_sponsored_banners").delete().eq("id", id);
+        if (removed.error) {
+          setError(removed.error.message);
+          return { ok: false };
+        }
+      }
+      for (let index = 0; index < banners.length; index += 1) {
+        const banner = banners[index];
+        const payload = {
+          category_id: categoryId,
+          business_id: banner.businessId.trim(),
+          image_url: banner.imageUrl.trim(),
+          active: banner.active,
+          sort_order: index,
+          updated_at: now,
+        };
+        const saved = banner.id
+          ? await supabase.from("category_sponsored_banners").update(payload).eq("id", banner.id)
+          : await supabase.from("category_sponsored_banners").insert(payload);
+        if (saved.error) {
+          setError(saved.error.message);
+          return { ok: false };
+        }
+      }
+
+      const liveResults = slots.results.map((slot) => {
+        if (!slot.businessId.trim() || !slot.active) return null;
+        if (slot.expiresAt) {
+          const end = Date.parse(slot.expiresAt);
+          if (Number.isFinite(end) && end <= Date.now()) return null;
+        }
+        return slot.businessId.trim();
+      });
+      setError(null);
+      return {
+        ok: true,
+        patch: {
+          position_1_business_id: liveResults[0],
+          position_2_business_id: liveResults[1],
+          position_3_business_id: liveResults[2],
+          position_4_business_id: null,
+          position_5_business_id: null,
+          fixedSlots: 3,
+        },
+      };
+    },
+  }));
+
+  if (loading) {
+    return <p className="text-xs text-slate-500">Loading sponsored positions…</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      {error ? (
+        <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>
+      ) : null}
+      {SURFACES.map((surface) => (
+        <section key={surface.id} className="space-y-2">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{surface.title}</h3>
+            <p className="text-[11px] text-slate-400">{surface.hint}</p>
+          </div>
+          <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {slots[surface.id].map((slot, index) => {
+              const field = `${surface.id}-${index}`;
+              const occupied = Boolean(slot.businessId);
+              const merchant = merchants.find((item) => item.id === slot.businessId);
+              const term = search[field];
+              return (
+                <div key={field} className="space-y-2 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-teal-700">
+                      #{index + 1} · {occupied ? "Occupied" : "Empty"}
+                    </span>
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={slot.active}
+                        disabled={!canManage}
+                        onChange={(event) => updateSlot(surface.id, index, { active: event.target.checked })}
+                      />
+                      Active
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={term !== undefined ? term : merchant?.name || ""}
+                      disabled={!canManage}
+                      onChange={(event) => setSearch((current) => ({ ...current, [field]: event.target.value }))}
+                      onFocus={() =>
+                        setSearch((current) => ({
+                          ...current,
+                          [field]: current[field] ?? merchant?.name ?? "",
+                        }))
+                      }
+                      placeholder="Search business"
+                      className="flex-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+                    />
+                    {occupied ? (
+                      <button
+                        type="button"
+                        className="rounded-md px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50"
+                        onClick={() => {
+                          updateSlot(surface.id, index, { businessId: "", active: true, allowDuplicate: false, expiresAt: "" });
+                          setSearch((current) => ({ ...current, [field]: "" }));
+                        }}
+                      >
+                        Clear
+                      </button>
+                    ) : null}
+                  </div>
+                  {term ? (
+                    <div className="max-h-36 overflow-y-auto rounded-md border border-slate-200 bg-white">
+                      {filteredMerchants(term).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="block w-full border-b border-slate-50 px-2.5 py-2 text-left text-xs last:border-0 hover:bg-slate-50"
+                          onClick={() => {
+                            updateSlot(surface.id, index, { businessId: item.id });
+                            setSearch((current) => {
+                              const next = { ...current };
+                              delete next[field];
+                              return next;
+                            });
+                          }}
+                        >
+                          <span className="block font-medium text-slate-900">{item.name}</span>
+                          <span className="block truncate text-[11px] text-slate-400">{item.category}</span>
+                        </button>
+                      ))}
+                      {filteredMerchants(term).length === 0 ? (
+                        <p className="px-2.5 py-2 text-xs text-slate-400">No businesses found</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {merchant && term === undefined ? (
+                    <p className="text-[11px] text-emerald-700">Linked: {merchantName(slot.businessId)}</p>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="text-[11px] text-slate-500">
+                      Expires
+                      <input
+                        type="datetime-local"
+                        value={slot.expiresAt}
+                        disabled={!canManage}
+                        onChange={(event) => updateSlot(surface.id, index, { expiresAt: event.target.value })}
+                        className="ml-2 rounded-md border border-slate-200 px-2 py-1 text-[11px]"
+                      />
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={slot.allowDuplicate}
+                        disabled={!canManage}
+                        onChange={(event) =>
+                          updateSlot(surface.id, index, { allowDuplicate: event.target.checked })
+                        }
+                      />
+                      Allow this business in another position
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <section className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Sponsored banners
+            </h3>
+            <p className="text-[11px] text-slate-400">
+              Up to 3 active banners on this category page. Each one opens a business profile. {activeBannerCount}/3 active.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!canManage}
+            onClick={addBanner}
+            className="rounded-md border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            Add banner
+          </button>
+        </div>
+        {banners.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-400">
+            No sponsored banners yet.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {banners.map((banner, index) => {
+              const field = `banner-${banner.key}`;
+              const merchant = merchants.find((item) => item.id === banner.businessId);
+              const term = search[field];
+              return (
+                <div key={banner.key} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700">
+                      Banner {index + 1} · {banner.active ? "Active" : "Inactive"}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-[11px] text-rose-600"
+                      onClick={() => {
+                        if (banner.id) setRemovedBannerIds((current) => [...current, banner.id as string]);
+                        setBanners((current) => current.filter((item) => item.key !== banner.key));
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {banner.imageUrl ? (
+                      <img src={banner.imageUrl} alt="" className="h-12 w-20 rounded-md object-cover" />
+                    ) : (
+                      <div className="flex h-12 w-20 items-center justify-center rounded-md bg-slate-100 text-[10px] text-slate-400">
+                        No image
+                      </div>
+                    )}
+                    <label className="cursor-pointer rounded-md border border-dashed border-slate-300 px-3 py-2 text-[11px] text-slate-600">
+                      {uploadingKey === banner.key ? "Uploading…" : banner.imageUrl ? "Replace image" : "Upload image"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={!canManage || uploadingKey === banner.key}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) void uploadBanner(file, banner.key);
+                        }}
+                      />
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={banner.active}
+                        disabled={!canManage}
+                        onChange={(event) => {
+                          const nextActive = event.target.checked;
+                          if (nextActive && banners.filter((item) => item.active && item.key !== banner.key).length >= 3) {
+                            setError("Only 3 banners can be active at the same time.");
+                            return;
+                          }
+                          setError(null);
+                          setBanners((current) =>
+                            current.map((item) =>
+                              item.key === banner.key ? { ...item, active: nextActive } : item,
+                            ),
+                          );
+                        }}
+                      />
+                      Active
+                    </label>
+                  </div>
+                  <input
+                    value={term !== undefined ? term : merchant?.name || ""}
+                    disabled={!canManage}
+                    placeholder="Business this banner opens"
+                    onChange={(event) => setSearch((current) => ({ ...current, [field]: event.target.value }))}
+                    onFocus={() =>
+                      setSearch((current) => ({ ...current, [field]: current[field] ?? merchant?.name ?? "" }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+                  />
+                  {term ? (
+                    <div className="max-h-36 overflow-y-auto rounded-md border border-slate-200 bg-white">
+                      {filteredMerchants(term).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="block w-full px-2.5 py-2 text-left text-xs hover:bg-slate-50"
+                          onClick={() => {
+                            setBanners((current) =>
+                              current.map((itemBanner) =>
+                                itemBanner.key === banner.key ? { ...itemBanner, businessId: item.id } : itemBanner,
+                              ),
+                            );
+                            setSearch((current) => {
+                              const next = { ...current };
+                              delete next[field];
+                              return next;
+                            });
+                          }}
+                        >
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {!banner.businessId ? (
+                    <p className="text-[11px] text-amber-700">Choose a business before saving.</p>
+                  ) : merchant ? (
+                    <p className="text-[11px] text-emerald-700">Opens {merchant.name}</p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+});
+
+export default CategorySponsorshipEditor;

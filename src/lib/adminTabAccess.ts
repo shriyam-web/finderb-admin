@@ -184,7 +184,8 @@ export function resolveTabAccess(
     tab === "Change Requests" ||
     tab === "Ownership Requests" ||
     tab === "Job Reports" ||
-    tab === "Site Configurations";
+    tab === "Site Configurations" ||
+    tab === "Paid Positioning Requests";
   if (explicitOnly) return modeFromAllowList(effectiveTabModes(session), tab);
   if (isControllerRole(session.role)) {
     if (session.allowed_tab_modes === null || session.allowed_tab_modes === undefined) {
@@ -218,6 +219,7 @@ const OPT_IN_SIDEBAR_TABS = new Set([
   "Ownership Requests",
   "Job Reports",
   "Site Configurations",
+  "Paid Positioning Requests",
 ]);
 
 const COMING_SOON_SIDEBAR_TABS = new Set(["News", "FinderB E-commerce"]);

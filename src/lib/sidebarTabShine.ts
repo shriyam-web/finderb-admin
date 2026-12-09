@@ -17,6 +17,7 @@ export const SIDEBAR_TAB_INTRODUCED_ON: Record<string, string> = {
   "Job Reports": "2026-10-16",
   "Business Promotions": "2026-11-09",
   "Ads Request": "2026-11-09",
+  "Paid Positioning Requests": "2026-12-10",
   "Site Configurations": "2026-11-08",
 };
 

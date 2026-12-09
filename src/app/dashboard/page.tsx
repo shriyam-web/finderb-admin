@@ -16,6 +16,10 @@ import {
 import { createPortal } from "react-dom";
 import { createClient } from "../../../utils/supabase/client";
 import { deleteMerchantProfile } from "../../lib/deleteMerchant";
+import { siteWaitText, type SiteWait } from "../../lib/siteReflection";
+import MerchantDeleteMeter, {
+  type MerchantDeleteJob,
+} from "../../components/MerchantDeleteMeter";
 import { stampListingLiveAt } from "../../lib/listingLiveAt";
 import { isListingIgnored, saveListingDecision } from "../../lib/listingDecision";
 import { uploadAdminImage } from "../../utils/cloudinary";
@@ -78,6 +82,7 @@ import SettingsContent, { Settings } from "../../components/SettingsContent";
 import SiteConfigurationsContent from "../../components/SiteConfigurationsContent";
 import BusinessPromotionsContent from "../../components/BusinessPromotionsContent";
 import AdsRequestsContent from "../../components/AdsRequestsContent";
+import PaidPositioningContent from "../../components/PaidPositioningContent";
 import { reportAdminSession } from "../../lib/adminSessionActivity";
 import { planLabel, MERCHANT_PLAN_PRESETS, resolvePlanPresetId } from "../../lib/merchantPlanAdmin";
 import {
@@ -1026,6 +1031,14 @@ const ALL_MENU_ITEMS = [
     ),
   },
   {
+    name: "Paid Positioning Requests",
+    icon: (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 11l18-5v12L3 14v-3z" />
+      </svg>
+    ),
+  },
+  {
     name: "Ads Request",
     icon: (
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1149,6 +1162,7 @@ const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
       "Change Requests",
       "Ownership Requests",
       "Ads Request",
+      "Paid Positioning Requests",
     ],
   },
   { label: "Payments", items: ["Payments & Subscriptions", "Business Promotions"] },
@@ -2257,7 +2271,7 @@ export default function Dashboard() {
       changes: diffAuditChanges({ status: "Pending" }, { status: "Active" }),
     });
     void requestListingLiveEmail(adminSession?.id, req.id);
-    toast(`${req.name} is now live on the public listing.`, "success");
+    toast(`${req.name} is now live on the public listing.`, "success", "15m");
   };
 
   const openDashboardDecision = (req: MerchantRequest, mode: "snooze" | "reject") => {
@@ -2345,6 +2359,7 @@ export default function Dashboard() {
         ? `${target.name} is in Ignored requests.`
         : `${target.name} listing request has been rejected.`,
       "success",
+      "off",
     );
   };
 
@@ -2656,7 +2671,7 @@ export default function Dashboard() {
       );
       return [...updated].sort((a, b) => (a.position || 0) - (b.position || 0));
     });
-    alert(`✅ Category "${catName}" updated successfully!`);
+    alert(`Category "${catName}" updated. ${siteWaitText("15m")}`);
   };
 
   const handleCreateCategory = async (category: Partial<Category>) => {
@@ -2713,7 +2728,7 @@ export default function Dashboard() {
         ];
         return updated.sort((a, b) => (a.position || 0) - (b.position || 0));
       });
-      alert(`Category ${category.name} created successfully!`);
+      alert(`Category ${category.name} created. ${siteWaitText("15m")}`);
     }
   };
 
@@ -2743,7 +2758,7 @@ export default function Dashboard() {
 
     if (data) {
       setMovies((prev) => [data[0], ...prev]);
-      alert(`Movie ${movie.name} added successfully!`);
+      alert(`Movie ${movie.name} added. ${siteWaitText("15m")}`);
     }
   };
 
@@ -2773,7 +2788,7 @@ export default function Dashboard() {
     setMovies((prev) =>
       prev.map((m) => (m.id === movie.id ? { ...m, ...movie } : m)),
     );
-    alert(`Movie updated successfully!`);
+    alert(`Movie updated. ${siteWaitText("15m")}`);
   };
 
   const handleDeleteMovie = async (id: string) => {
@@ -2791,7 +2806,7 @@ export default function Dashboard() {
       }
 
       setMovies((prev) => prev.filter((m) => m.id !== id));
-      alert("Movie removed successfully!");
+      alert(`Movie removed. ${siteWaitText("15m")}`);
     }
   };
 
@@ -2817,7 +2832,7 @@ export default function Dashboard() {
 
     if (data) {
       setTouristPlaces((prev) => [data[0], ...prev]);
-      alert(`Tourist place ${tp.name} added successfully!`);
+      alert(`Tourist place ${tp.name} added. ${siteWaitText("15m")}`);
     }
   };
 
@@ -2843,7 +2858,7 @@ export default function Dashboard() {
     setTouristPlaces((prev) =>
       prev.map((p) => (p.id === tp.id ? { ...p, ...tp } : p)),
     );
-    alert(`Tourist place updated successfully!`);
+    alert(`Tourist place updated. ${siteWaitText("15m")}`);
   };
 
   const handleDeleteTouristPlace = async (id: string) => {
@@ -2860,7 +2875,7 @@ export default function Dashboard() {
       }
 
       setTouristPlaces((prev) => prev.filter((p) => p.id !== id));
-      alert("Tourist place removed successfully!");
+      alert(`Tourist place removed. ${siteWaitText("15m")}`);
     }
   };
 
@@ -2886,7 +2901,7 @@ export default function Dashboard() {
 
     if (data) {
       setNews((prev) => [data[0], ...prev]);
-      alert(`News "${item.title}" added successfully!`);
+      alert(`News "${item.title}" saved in admin. ${siteWaitText("news")}`);
     }
   };
 
@@ -2912,7 +2927,7 @@ export default function Dashboard() {
     setNews((prev) =>
       prev.map((n) => (n.id === item.id ? ({ ...n, ...item } as News) : n)),
     );
-    alert(`News updated successfully!`);
+    alert(`News updated in admin. ${siteWaitText("news")}`);
   };
 
   const handleDeleteNews = async (id: string) => {
@@ -2926,7 +2941,7 @@ export default function Dashboard() {
       }
 
       setNews((prev) => prev.filter((n) => n.id !== id));
-      alert("News item deleted successfully!");
+      alert(`News item deleted from admin. ${siteWaitText("news")}`);
     }
   };
 
@@ -2962,7 +2977,7 @@ export default function Dashboard() {
 
     if (data) {
       setBlogs((prev) => [data[0], ...prev]);
-      alert(`Article "${item.title}" published successfully!`);
+      alert(`Article "${item.title}" saved. ${siteWaitText("15m")}`);
     }
   };
 
@@ -3008,7 +3023,7 @@ export default function Dashboard() {
           : b,
       ),
     );
-    alert(`Article updated successfully!`);
+    alert(`Article updated. ${siteWaitText("15m")}`);
   };
 
   const handleDeleteBlog = async (id: string) => {
@@ -3025,7 +3040,7 @@ export default function Dashboard() {
     }
 
     setBlogs((prev) => prev.filter((b) => b.id !== id));
-    alert("Article deleted successfully!");
+    alert(`Article deleted. ${siteWaitText("15m")}`);
   };
 
   const handleBlogImageUpload = async (file: File): Promise<string> => {
@@ -3370,6 +3385,13 @@ export default function Dashboard() {
                   }
                 : null
             }
+          />
+        );
+      case "Paid Positioning Requests":
+        return (
+          <PaidPositioningContent
+            adminId={adminSession?.id || ""}
+            canManage={hasFullTabAccess(adminSession, "Paid Positioning Requests")}
           />
         );
       case "Ads Request":
@@ -5593,7 +5615,7 @@ function MerchantsContent({
   setIgnoredRequests: Dispatch<SetStateAction<MerchantRequest[]>>;
   adminSession: AdminSession | null;
   categories: Category[];
-  toast: (message: string, tone?: "success" | "error" | "info") => void;
+  toast: (message: string, tone?: "success" | "error" | "info", wait?: SiteWait) => void;
   uploadProgress: { current: number; total: number } | null;
   setUploadProgress: Dispatch<
     SetStateAction<{ current: number; total: number } | null>
@@ -5629,6 +5651,7 @@ function MerchantsContent({
     label: string;
   } | null>(null);
   const canManage = hasFullTabAccess(adminSession, "Merchants");
+  const [deleteJob, setDeleteJob] = useState<MerchantDeleteJob | null>(null);
 
   const categoriesInUse = useMemo(
     () =>
@@ -5920,6 +5943,7 @@ function MerchantsContent({
           ? `${uploadedUrls.length} image(s) uploaded. ${skipped} skipped (5 image limit).`
           : `${uploadedUrls.length} image(s) uploaded successfully!`,
         "success",
+        "15m",
       );
     } catch (error: any) {
       toast("Upload failed: " + error.message, "error");
@@ -5974,7 +5998,7 @@ function MerchantsContent({
           { images: newImages, profilePictureUrl: newProfilePic },
         ),
       });
-      toast("Image removed", "success");
+      toast("Image removed", "success", "15m");
     } catch (error: any) {
       toast("Delete failed: " + error.message, "error");
     }
@@ -6005,7 +6029,7 @@ function MerchantsContent({
           { profilePictureUrl: url },
         ),
       });
-      toast("Profile picture updated!", "success");
+      toast("Profile picture updated!", "success", "15m");
     } catch (error: any) {
       toast("Failed to set profile picture: " + error.message, "error");
     }
@@ -6031,7 +6055,7 @@ function MerchantsContent({
       summary: "Reordered gallery images",
       changes: diffAuditChanges({ images: before }, { images: urls }),
     });
-    toast("Gallery order updated", "success");
+    toast("Gallery order updated", "success", "15m");
   };
 
   const handleApprove = async (merchant: MerchantRequest) => {
@@ -6087,7 +6111,7 @@ function MerchantsContent({
       changes: diffAuditChanges({ status: "Pending" }, { status: "Active" }),
     });
     void requestListingLiveEmail(adminSession?.id, merchant.id);
-    toast("Merchant listing approved", "success");
+    toast("Merchant listing approved", "success", "15m");
   };
 
   const openMerchantDecision = (id: string, name: string, mode: "snooze" | "reject") => {
@@ -6154,6 +6178,7 @@ function MerchantsContent({
     toast(
       target.mode === "snooze" ? "Moved to Ignored requests" : "Merchant listing rejected",
       "success",
+      "15m",
     );
   };
 
@@ -6199,7 +6224,7 @@ function MerchantsContent({
       changes: diffAuditChanges({ status: "Ignored" }, { status: "Active" }),
     });
     void requestListingLiveEmail(adminSession?.id, merchant.id);
-    toast("Listing is live", "success");
+    toast("Listing is live", "success", "15m");
   };
 
   const toggleMerchantStatus = async (id: string, currentStatus: string) => {
@@ -6241,7 +6266,7 @@ function MerchantsContent({
     if (newStatus === "Active") {
       void requestListingLiveEmail(adminSession?.id, id);
     }
-    toast(`Listing status changed to ${newStatus}`, "success");
+    toast(`Listing status changed to ${newStatus}`, "success", "15m");
   };
 
   const toggleFinderBVerified = async (id: string, currentStatus: boolean) => {
@@ -6286,6 +6311,7 @@ function MerchantsContent({
         ? "FinderB verification enabled"
         : "FinderB verification disabled",
       "success",
+      "15m",
     );
   };
 
@@ -6334,51 +6360,82 @@ function MerchantsContent({
         { kycStatus: "revoked" },
       ),
     });
-    toast("Business verification removed", "success");
+    toast("Business verification removed", "success", "15m");
   };
 
   const handleDeleteMerchant = async (id: string) => {
     if (!canManage) return;
     if (
-      confirm(
+      !confirm(
         "Are you sure you want to delete this merchant profile? This action cannot be undone.",
       )
     ) {
-      const business = selectedBusiness?.id === id ? selectedBusiness : null;
-      const listMerchant = activeMerchants.find(
-        (merchant) => merchant.id === id,
-      );
-      const snapshot = {
-        id,
-        businessName: business?.businessName || listMerchant?.name || null,
-        status: business?.status || listMerchant?.status || null,
-        selectedPlan:
-          business?.selectedPlan || listMerchant?.selectedPlan || null,
-      };
-      const supabase = createClient();
-      const { error } = await deleteMerchantProfile(supabase, id);
-
-      if (error) {
-        toast("Error deleting merchant: " + error, "error");
-        return;
-      }
-
-      setActiveMerchants(activeMerchants.filter((m) => m.id !== id));
-      setMerchantRequests(merchantRequests.filter((m) => m.id !== id));
-      setIgnoredRequests((prev) => prev.filter((row) => row.id !== id));
-
-      if (selectedBusiness && selectedBusiness.id === id) {
-        setSelectedBusiness(null);
-      }
-      await logMerchantAudit({
-        merchantId: id,
-        actor: adminSession,
-        action: "merchant.deleted",
-        summary: "Deleted merchant profile",
-        changes: diffAuditChanges(snapshot, {}),
-      });
-      toast("Merchant deleted", "success");
+      return;
     }
+    const business = selectedBusiness?.id === id ? selectedBusiness : null;
+    const listMerchant = activeMerchants.find((merchant) => merchant.id === id);
+    const pendingMerchant = merchantRequests.find((merchant) => merchant.id === id);
+    const name =
+      business?.businessName || listMerchant?.name || pendingMerchant?.name || "This merchant";
+    const snapshot = {
+      id,
+      businessName: name,
+      status: business?.status || listMerchant?.status || null,
+      selectedPlan: business?.selectedPlan || listMerchant?.selectedPlan || null,
+    };
+    setDeleteJob({
+      name,
+      percent: 0,
+      label: "Starting delete",
+      error: null,
+      done: false,
+    });
+    const supabase = createClient();
+    const { error } = await deleteMerchantProfile(supabase, id, (progress) => {
+      const percent = progress.total
+        ? Math.round((progress.done / progress.total) * 100)
+        : 0;
+      setDeleteJob({
+        name,
+        percent,
+        label: progress.label,
+        error: null,
+        done: false,
+      });
+    });
+
+    if (error) {
+      setDeleteJob((current) =>
+        current ? { ...current, error, done: false } : current,
+      );
+      return;
+    }
+
+    setActiveMerchants((prev) => prev.filter((m) => m.id !== id));
+    setMerchantRequests((prev) => prev.filter((m) => m.id !== id));
+    setIgnoredRequests((prev) => prev.filter((row) => row.id !== id));
+
+    if (selectedBusiness && selectedBusiness.id === id) {
+      setSelectedBusiness(null);
+    }
+    await logMerchantAudit({
+      merchantId: id,
+      actor: adminSession,
+      action: "merchant.deleted",
+      summary: "Deleted merchant profile",
+      changes: diffAuditChanges(snapshot, {}),
+    });
+    setDeleteJob((current) =>
+      current
+        ? {
+            ...current,
+            percent: 100,
+            label: "Deleted from the database.",
+            error: null,
+            done: true,
+          }
+        : current,
+    );
   };
 
   const syncMerchantListEntry = (
@@ -6499,7 +6556,7 @@ function MerchantsContent({
         Object.keys(payload),
       ),
     });
-    toast("Merchant saved", "success");
+    toast("Merchant saved", "success", "15m");
 
     const becameActive =
       String(data.status || "").toLowerCase() === "active" &&
@@ -6545,7 +6602,7 @@ function MerchantsContent({
         { planExpiresAt: data.planExpiresAt },
       ),
     });
-    toast("Subscription validity updated", "success");
+    toast("Subscription validity updated", "success", "15m");
   };
 
   const handleChangeMerchantPlan = async (updates: Partial<BusinessData>) => {
@@ -6594,7 +6651,7 @@ function MerchantsContent({
         },
       ),
     });
-    toast("Merchant plan updated", "success");
+    toast("Merchant plan updated", "success", "15m");
   };
 
   const verifiedCount = activeMerchants.filter(
@@ -7183,6 +7240,10 @@ function MerchantsContent({
           }
         />
       )}
+
+      {deleteJob ? (
+        <MerchantDeleteMeter job={deleteJob} onClose={() => setDeleteJob(null)} />
+      ) : null}
 
       {selectedBusiness && (
         <MerchantDetailModal

@@ -2,12 +2,18 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from "react";
+import CategorySponsorshipEditor, {
+  type SponsorshipEditorHandle,
+} from "./CategorySponsorshipEditor";
+import { createClient } from "../../utils/supabase/client";
 import { uploadAdminImage } from "../utils/cloudinary";
 import {
   countPartnersForCategory,
@@ -135,13 +141,20 @@ function childrenOf(all: AdminCategory[], parentId: string) {
   return all.filter((c) => c.parent_id === parentId);
 }
 
-function slotSummary(cat: AdminCategory, partnerCount: number) {
-  const configured = getCategoryConfiguredSlots(cat);
-  const booked = getCategoryBookedSlots(cat, partnerCount);
+function slotSummary(
+  cat: AdminCategory,
+  partnerCount: number,
+  occupancy?: { home: number; results: number; banners: number },
+) {
+  if (occupancy) {
+    return `Home ${occupancy.home}/3 · Results ${occupancy.results}/3 · Banners ${occupancy.banners}/3`;
+  }
+  const configured = Math.min(getCategoryConfiguredSlots(cat), 3);
+  const booked = Math.min(getCategoryBookedSlots(cat, partnerCount), configured);
   const free = configured - booked;
-  if (booked === 0 && free === configured) return `${configured} slots free`;
-  if (free === 0) return `${booked}/${configured} full`;
-  return `${booked}/${configured} slots · ${free} free`;
+  if (booked === 0 && free === configured) return `${configured} sponsored spots free`;
+  if (free === 0) return `${booked}/${configured} sponsored`;
+  return `${booked}/${configured} sponsored · ${free} free`;
 }
 
 function ancestryPath(cat: AdminCategory, all: AdminCategory[]) {
@@ -238,6 +251,11 @@ export default function CategoriesContent({
   const [editingCategory, setEditingCategory] = useState<AdminCategory | null>(
     null,
   );
+  const sponsorshipRef = useRef<SponsorshipEditorHandle>(null);
+  const [occupancyVersion, setOccupancyVersion] = useState(0);
+  const [sponsorshipOccupancy, setSponsorshipOccupancy] = useState<
+    Map<string, { home: number; results: number; banners: number }>
+  >(new Map());
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategory, setNewCategory] = useState<Partial<AdminCategory>>({
     name: "",
@@ -252,9 +270,6 @@ export default function CategoriesContent({
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<{
     [key: string]: number;
-  }>({});
-  const [merchantSearch, setMerchantSearch] = useState<{
-    [key: string]: string;
   }>({});
   const [categorySearch, setCategorySearch] = useState("");
   const [slotsFilter, setSlotsFilter] = useState<
@@ -404,9 +419,48 @@ export default function CategoriesContent({
 
   const handleSave = async () => {
     if (!canManage || !editingCategory) return;
-    await onUpdateCategory(editingCategory.name, editingCategory);
+    let next = editingCategory;
+    if (sponsorshipRef.current) {
+      const saved = await sponsorshipRef.current.save();
+      if (!saved.ok) return;
+      next = { ...editingCategory, ...saved.patch };
+    }
+    await onUpdateCategory(next.name, next);
+    setOccupancyVersion((version) => version + 1);
     setEditingCategory(null);
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    void (async () => {
+      const [placements, banners] = await Promise.all([
+        supabase
+          .from("category_sponsored_placements")
+          .select("category_id, surface, active, expires_at, business_id"),
+        supabase.from("category_sponsored_banners").select("category_id, active"),
+      ]);
+      if (cancelled || placements.error || banners.error) return;
+      const map = new Map<string, { home: number; results: number; banners: number }>();
+      const bump = (id: string, key: "home" | "results" | "banners") => {
+        const current = map.get(id) || { home: 0, results: 0, banners: 0 };
+        current[key] += 1;
+        map.set(id, current);
+      };
+      for (const row of placements.data ?? []) {
+        if (!row.category_id || row.active === false || !row.business_id) continue;
+        if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) continue;
+        if (row.surface === "home" || row.surface === "results") bump(row.category_id, row.surface);
+      }
+      for (const row of banners.data ?? []) {
+        if (row.category_id && row.active !== false) bump(row.category_id, "banners");
+      }
+      if (!cancelled) setSponsorshipOccupancy(map);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [categories, occupancyVersion]);
 
   const handleCreate = async () => {
     if (!canManage) return;
@@ -456,17 +510,6 @@ export default function CategoriesContent({
     } finally {
       setUploading(null);
     }
-  };
-
-  const getFilteredMerchants = (search: string) => {
-    if (!search) return [];
-    return merchants
-      .filter(
-        (m) =>
-          m.name.toLowerCase().includes(search.toLowerCase()) ||
-          m.id.toLowerCase().includes(search.toLowerCase()),
-      )
-      .slice(0, 5);
   };
 
   const parentGroups = useMemo(
@@ -746,24 +789,6 @@ export default function CategoriesContent({
                     className={fieldInput}
                   />
                 </div>
-                {safeKind !== 0 && (
-                  <div>
-                    <label className={fieldLabel}>Fixed partner slots</label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={5}
-                      value={cat.fixedSlots || 0}
-                      onChange={(e) =>
-                        setCat({
-                          ...cat,
-                          fixedSlots: parseInt(e.target.value) || 0,
-                        })
-                      }
-                      className={fieldInput}
-                    />
-                  </div>
-                )}
               </div>
             </section>
 
@@ -774,7 +799,7 @@ export default function CategoriesContent({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {(
                   [
-                    ["banner", "Banner"],
+                    ["banner", "Thumbnail"],
                     ["symbol", "Symbol"],
                   ] as const
                 ).map(([type, label]) => {
@@ -847,125 +872,21 @@ export default function CategoriesContent({
           <div className="space-y-3 lg:col-span-2">
             {safeKind === 0 ? (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
-                Parent categories do not get partner pins. Add categories inside
-                this folder, then pin merchants on those categories or their
-                subcategories.
+                Parent categories do not get sponsored positions. Add categories
+                inside this folder, then assign positions and banners there.
               </div>
+            ) : isEditing && cat.id ? (
+              <CategorySponsorshipEditor
+                ref={sponsorshipRef}
+                categoryId={cat.id}
+                merchants={merchants}
+                canManage={canManage}
+              />
             ) : (
-              <>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  4. Pinned partner spots
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  Optional. These merchants stay in listing positions 1–5.
-                </p>
-                <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                  {[1, 2, 3, 4, 5].map((pos) => {
-                    const field =
-                      `position_${pos}_business_id` as keyof AdminCategory;
-                    const currentId = (cat as Record<string, unknown>)[field] as
-                      | string
-                      | undefined;
-                    const merchant = merchants.find((m) => m.id === currentId);
-                    return (
-                      <div key={pos} className="relative space-y-1.5 p-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 text-xs font-semibold tabular-nums text-teal-700">
-                            {pos}
-                          </span>
-                          <input
-                            type="text"
-                            value={
-                              merchantSearch[field] !== undefined
-                                ? merchantSearch[field]
-                                : merchant
-                                  ? merchant.name
-                                  : currentId || ""
-                            }
-                            onChange={(e) =>
-                              setMerchantSearch({
-                                ...merchantSearch,
-                                [field]: e.target.value,
-                              })
-                            }
-                            onFocus={() =>
-                              setMerchantSearch({
-                                ...merchantSearch,
-                                [field]:
-                                  merchantSearch[field] ||
-                                  (merchant ? merchant.name : currentId || ""),
-                              })
-                            }
-                            className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-500/40 focus:outline-none focus:ring-2 focus:ring-teal-500/15"
-                            placeholder="Search merchant"
-                          />
-                          {currentId && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCat({ ...cat, [field]: null });
-                                setMerchantSearch({
-                                  ...merchantSearch,
-                                  [field]: "",
-                                });
-                              }}
-                              className="rounded-md p-1 text-rose-500 hover:bg-rose-50"
-                              aria-label="Clear spot"
-                            >
-                              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                        {merchantSearch[field] && (
-                          <div className="absolute left-8 right-2.5 z-20 mt-0.5 max-h-36 overflow-y-auto overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-                            {getFilteredMerchants(merchantSearch[field]).map((m) => (
-                              <button
-                                key={m.id}
-                                type="button"
-                                onClick={() => {
-                                  setCat({ ...cat, [field]: m.id });
-                                  setMerchantSearch({
-                                    ...merchantSearch,
-                                    [field]: m.name,
-                                  });
-                                  setTimeout(() => {
-                                    setMerchantSearch((prev) => {
-                                      const next = { ...prev };
-                                      delete next[field];
-                                      return next;
-                                    });
-                                  }, 100);
-                                }}
-                                className="w-full border-b border-slate-50 px-2.5 py-2 text-left text-xs last:border-0 hover:bg-slate-50"
-                              >
-                                <span className="block font-medium text-slate-900">
-                                  {m.name}
-                                </span>
-                                <span className="block truncate text-[11px] text-slate-400">
-                                  {m.category}
-                                </span>
-                              </button>
-                            ))}
-                            {getFilteredMerchants(merchantSearch[field]).length ===
-                              0 && (
-                              <div className="px-2.5 py-2 text-xs text-slate-400">
-                                No merchants found
-                              </div>
-                            )}
-                          </div>
-                        )}
-                        {merchant && !merchantSearch[field] && (
-                          <p className="pl-7 text-[11px] text-emerald-600">
-                            Linked: {merchant.name}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
+              <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
+                Save this category first. You can then assign sponsored positions
+                and up to three banners.
+              </p>
             )}
           </div>
         </div>
@@ -1044,7 +965,7 @@ export default function CategoriesContent({
               {partners} partner{partners === 1 ? "" : "s"}
               {hasSubs ? ` · ${opts.subs.length} subcategor${opts.subs.length === 1 ? "y" : "ies"}` : ""}
               {" · "}
-              {slotSummary(cat, partners)}
+              {slotSummary(cat, partners, sponsorshipOccupancy.get(cat.id))}
             </p>
           </div>
           <StatusPill status={cat.status} />
@@ -1079,6 +1000,7 @@ export default function CategoriesContent({
                   key={sub.id}
                   cat={sub}
                   partnerCount={partnerCountById.get(sub.id) ?? 0}
+                  occupancy={sponsorshipOccupancy.get(sub.id)}
                   canManage={canManage}
                   onEdit={() => startEdit(sub)}
                 />
@@ -1264,6 +1186,7 @@ export default function CategoriesContent({
               items={kindLists[listKind]}
               all={categories}
               partnerCountById={partnerCountById}
+              sponsorshipOccupancy={sponsorshipOccupancy}
               canManage={canManage}
               onBack={() => setListKind(null)}
               onEdit={startEdit}
@@ -1394,6 +1317,7 @@ export default function CategoriesContent({
                     key={cat.id}
                     cat={cat}
                     partnerCount={partnerCountById.get(cat.id) ?? 0}
+                    occupancy={sponsorshipOccupancy.get(cat.id)}
                     canManage={canManage}
                     onEdit={() => startEdit(cat)}
                   />
@@ -1461,6 +1385,7 @@ function KindListPanel({
   items,
   all,
   partnerCountById,
+  sponsorshipOccupancy,
   canManage,
   onBack,
   onEdit,
@@ -1470,6 +1395,7 @@ function KindListPanel({
   items: AdminCategory[];
   all: AdminCategory[];
   partnerCountById: Map<string, number>;
+  sponsorshipOccupancy: Map<string, { home: number; results: number; banners: number }>;
   canManage: boolean;
   onBack: () => void;
   onEdit: (cat: AdminCategory) => void;
@@ -1538,7 +1464,9 @@ function KindListPanel({
                   <p className="mt-0.5 truncate text-xs text-slate-500">
                     {path ? `${path} · ` : ""}
                     {partners} partner{partners === 1 ? "" : "s"}
-                    {kind !== 0 ? ` · ${slotSummary(cat, partners)}` : ""}
+                    {kind !== 0
+                      ? ` · ${slotSummary(cat, partners, sponsorshipOccupancy.get(cat.id))}`
+                      : ""}
                   </p>
                 </div>
                 <StatusPill status={cat.status} />
@@ -1607,11 +1535,13 @@ function RowActions({
 function SubcategoryRow({
   cat,
   partnerCount,
+  occupancy,
   canManage,
   onEdit,
 }: {
   cat: AdminCategory;
   partnerCount: number;
+  occupancy?: { home: number; results: number; banners: number };
   canManage: boolean;
   onEdit: () => void;
 }) {
@@ -1633,7 +1563,7 @@ function SubcategoryRow({
           )}
         </div>
         <p className="mt-0.5 text-xs tabular-nums text-slate-500">
-          {partnerCount} partner{partnerCount === 1 ? "" : "s"} · {slotSummary(cat, partnerCount)}
+          {partnerCount} partner{partnerCount === 1 ? "" : "s"} · {slotSummary(cat, partnerCount, occupancy)}
         </p>
       </div>
       <StatusPill status={cat.status} />

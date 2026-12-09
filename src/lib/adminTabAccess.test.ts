@@ -47,6 +47,7 @@ const ALL_TABS = [
   "Change Requests",
   "Ownership Requests",
   "Ads Request",
+  "Paid Positioning Requests",
   "Job Reports",
   "News",
   "FinderB E-commerce",
@@ -73,7 +74,9 @@ function menuFor(session: AdminAccessSession) {
         name !== "Change Requests" &&
         name !== "Ownership Requests" &&
         name !== "Job Reports" &&
-        name !== "Site Configurations"
+        name !== "Site Configurations" &&
+        name !== "Paid Positioning Requests" &&
+        name !== "Reported Businesses"
       );
     }
     if (session.role === "controller") {
@@ -103,6 +106,16 @@ assert.equal(menuFor({ role: "controller" }).includes("Manage Admins"), false);
 assert.equal(menuFor({ role: "controller" }).includes("Blogs"), true);
 assert.equal(menuFor({ role: "controller" }).includes("Ads Request"), true);
 assert.equal(menuFor({ role: "controller" }).includes("Reviews"), false);
+assert.equal(menuFor({ role: "controller" }).includes("Paid Positioning Requests"), false);
+assert.equal(menuFor({ role: "developer" }).includes("Paid Positioning Requests"), true);
+assert.equal(resolveTabAccess({ role: "controller" }, "Paid Positioning Requests"), "none");
+assert.equal(
+  resolveTabAccess(
+    { role: "admin", allowed_tab_modes: { "Paid Positioning Requests": "edit" } },
+    "Paid Positioning Requests",
+  ),
+  "edit",
+);
 assert.equal(
   resolveTabAccess(
     { role: "controller", allowed_tab_modes: { Blogs: "read" } },
