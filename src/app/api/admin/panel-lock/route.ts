@@ -81,9 +81,19 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (action === "status") {
+    let remoteLockAt: string | null = null;
+    const remote = await supabase
+      .from("admin_panel_pins")
+      .select("remote_lock_at")
+      .eq("admin_id", session.adminId)
+      .maybeSingle();
+    if (!remote.error && remote.data?.remote_lock_at) {
+      remoteLockAt = String(remote.data.remote_lock_at);
+    }
     return NextResponse.json({
       hasPin: Boolean(pinRow?.pin_hash),
       triesLeft: Math.max(0, MAX_FAILS - Number(pinRow?.fail_count || 0)),
+      remoteLockAt,
     });
   }
 

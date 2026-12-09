@@ -172,7 +172,7 @@ export default function AdminAccountMenu({
                   }}
                 >
                   <Lock aria-hidden />
-                  Lock system
+                  Lock system (Ctrl L to lock)
                 </button>
                 <button
                   type="button"

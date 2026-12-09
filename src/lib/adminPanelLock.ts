@@ -1,6 +1,7 @@
 "use client";
 
 export const PANEL_LOCK_KEY = "admin_panel_locked";
+export const REMOTE_LOCK_SEEN_KEY = "admin_remote_lock_seen";
 export const PANEL_IDLE_MS = 15 * 60 * 1000;
 
 const TAB_KEY = "admin_panel_tab";
@@ -67,6 +68,23 @@ export function lockPanel(): void {
     localStorage.setItem(PANEL_LOCK_KEY, "1");
   } catch {
     /* ignore */
+  }
+}
+
+export function rememberRemoteLock(at: string): void {
+  try {
+    localStorage.setItem(REMOTE_LOCK_SEEN_KEY, at);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function remoteLockIsNew(at: string | null | undefined): boolean {
+  if (!at) return false;
+  try {
+    return localStorage.getItem(REMOTE_LOCK_SEEN_KEY) !== at;
+  } catch {
+    return true;
   }
 }
 

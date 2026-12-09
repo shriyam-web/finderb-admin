@@ -467,7 +467,7 @@ export default function DashboardContent({
                   }}
                 >
                   <Lock aria-hidden />
-                  Lock system
+                  Lock system (Ctrl L to lock)
                 </button>
                 <button
                   type="button"

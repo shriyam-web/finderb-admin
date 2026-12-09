@@ -47,6 +47,8 @@ import {
   lockPanel,
   noteActivity,
   readPanelActivity,
+  rememberRemoteLock,
+  remoteLockIsNew,
   tabWasAlreadyOpen,
   unlockPanel,
 } from "../../lib/adminPanelLock";
@@ -1594,12 +1596,17 @@ export default function Dashboard() {
           },
           body: JSON.stringify({ action: "status" }),
         });
-        const result = (await response.json().catch(() => null)) as { hasPin?: boolean; logout?: boolean } | null;
+        const result = (await response.json().catch(() => null)) as {
+          hasPin?: boolean;
+          logout?: boolean;
+          remoteLockAt?: string | null;
+        } | null;
         if (result?.logout) {
           logoutRef.current();
           return;
         }
         if (response.ok) hasPin = Boolean(result?.hasPin);
+        if (arrival === "login" && result?.remoteLockAt) rememberRemoteLock(result.remoteLockAt);
       } catch {
         hasPin = true;
       }
@@ -1626,6 +1633,61 @@ export default function Dashboard() {
       cancelled = true;
     };
   }, [sessionReady, adminSession?.id, arrival]);
+
+  useEffect(() => {
+    if (panelGate !== "open") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "l" || !event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.repeat) return;
+      event.preventDefault();
+      event.stopPropagation();
+      lockPanel();
+      setPanelGate("locking");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [panelGate]);
+
+  useEffect(() => {
+    if (panelGate !== "open" || !adminSession?.id) return;
+    let cancelled = false;
+    const look = async () => {
+      try {
+        const raw = localStorage.getItem("admin_session");
+        const token = raw ? String((JSON.parse(raw) as { token?: string }).token || "") : "";
+        const response = await fetch("/api/admin/panel-lock", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-session": token,
+          },
+          body: JSON.stringify({ action: "status" }),
+        });
+        const result = (await response.json().catch(() => null)) as {
+          logout?: boolean;
+          remoteLockAt?: string | null;
+        } | null;
+        if (cancelled) return;
+        if (result?.logout) {
+          logoutRef.current();
+          return;
+        }
+        if (remoteLockIsNew(result?.remoteLockAt)) {
+          rememberRemoteLock(String(result?.remoteLockAt));
+          lockPanel();
+          setPanelGate("locking");
+        }
+      } catch {
+        /* A missed check waits for the next one. */
+      }
+    };
+    void look();
+    const timer = window.setInterval(() => void look(), 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [panelGate, adminSession?.id]);
 
   useEffect(() => {
     if (panelGate !== "open" || !adminSession?.id) return;
