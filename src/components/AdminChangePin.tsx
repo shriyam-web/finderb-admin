@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import OtpCodeBoxes from "./OtpCodeBoxes";
+import { siteWaitText } from "../lib/siteReflection";
 
 type Step = "password" | "code" | "pin" | "confirm" | "done";
 
@@ -122,7 +123,7 @@ export default function AdminChangePin({
         return;
       }
       setStep("done");
-      setNote("Your panel PIN is updated.");
+      setNote(`Your panel PIN is updated. ${siteWaitText("off")}`);
     } catch {
       setError("Could not reach FinderB. Try again.");
     } finally {
@@ -205,7 +206,7 @@ export default function AdminChangePin({
           />
         ) : null}
         {note ? <p className="text-sm text-slate-600">{note}</p> : null}
-        {error ? <p className="text-sm text-rose-700">{error}</p> : null}
+        {error ? <p className="admin-callout admin-callout-error">{error}</p> : null}
         <div className="flex justify-end gap-2">
           {step === "password" ? (
             <button type="button" className="admin-btn-primary" disabled={busy} onClick={() => void verifyPassword()}>

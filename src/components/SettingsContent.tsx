@@ -158,7 +158,7 @@ export default function SettingsContent({
         </p>
         {savedNote ? <p className="text-sm font-medium text-teal-800">{savedNote}</p> : null}
         {!canManage && (
-          <p className="text-xs text-amber-700 mt-1">
+          <p className="admin-callout admin-callout-warn mt-1">
             View only — ask Controller for Edit on Settings.
           </p>
         )}

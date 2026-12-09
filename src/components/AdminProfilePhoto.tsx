@@ -2,6 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import AdminOverlay from "./AdminOverlay";
+import { siteWaitText } from "../lib/siteReflection";
 
 const VIEW = 280;
 const OUTPUT = 512;
@@ -150,7 +151,7 @@ const AdminProfilePhoto = forwardRef<AdminProfilePhotoHandle, {
       const saved = await postPhoto({ action: "save", image: dataUrl });
       if (!saved.url) throw new Error("Could not save the profile photo.");
       onChange(saved.url);
-      setNote("Profile photo updated.");
+      setNote(`Profile photo updated. ${siteWaitText("off")}`);
       closeCrop();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not update the profile photo.");
@@ -166,7 +167,7 @@ const AdminProfilePhoto = forwardRef<AdminProfilePhotoHandle, {
     try {
       await postPhoto({ action: "remove" });
       onChange(null);
-      setNote("Profile photo removed.");
+      setNote(`Profile photo removed. ${siteWaitText("off")}`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not remove the profile photo.");
     } finally {
@@ -220,7 +221,7 @@ const AdminProfilePhoto = forwardRef<AdminProfilePhotoHandle, {
       />
       {bare ? null : <p className="text-xs text-slate-500">Choose a photo, then drag and zoom it into a square.</p>}
       {note ? <p className="text-xs text-emerald-700">{note}</p> : null}
-      {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+      {error ? <p className="admin-callout admin-callout-error">{error}</p> : null}
       {crop && laid ? (
         <AdminOverlay zClassName="z-[260]">
           <div className="admin-card w-full max-w-md p-5">

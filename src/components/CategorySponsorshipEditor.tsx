@@ -8,6 +8,11 @@ import {
   useState,
 } from "react";
 import { createClient } from "../../utils/supabase/client";
+import {
+  duplicateSponsorshipPosition,
+  sponsorshipInstantPast,
+  sponsorshipWindowInvalid,
+} from "../lib/sponsorshipRules";
 import { uploadAdminImage } from "../utils/cloudinary";
 import {
   businessBelongsToCategory,
@@ -143,9 +148,7 @@ function formatWhen(value: string) {
 }
 
 function isPast(value: string) {
-  if (!value) return false;
-  const time = Date.parse(value);
-  return Number.isFinite(time) && time <= Date.now();
+  return sponsorshipInstantPast(value);
 }
 
 function isFuture(value: string) {
@@ -163,17 +166,7 @@ function slotStatus(slot: SlotDraft): { key: string; label: string } {
 }
 
 function duplicatePosition(slots: SlotDraft[], index: number) {
-  const slot = slots[index];
-  const businessId = slot.businessId.trim();
-  if (!businessId || !slot.active || slot.allowDuplicate || isPast(slot.expiresAt)) return null;
-  for (let otherIndex = 0; otherIndex < slots.length; otherIndex += 1) {
-    if (otherIndex === index) continue;
-    const other = slots[otherIndex];
-    if (other.businessId.trim() !== businessId) continue;
-    if (!other.active || other.allowDuplicate || isPast(other.expiresAt)) continue;
-    return otherIndex + 1;
-  }
-  return null;
+  return duplicateSponsorshipPosition(slots, index);
 }
 
 function sponsorshipSnapshot(
@@ -201,10 +194,7 @@ function businessLabel(id: string, list: MerchantLite[]) {
 }
 
 function invalidWindow(slot: SlotDraft) {
-  if (!slot.startsAt || !slot.expiresAt) return false;
-  const start = Date.parse(slot.startsAt);
-  const end = Date.parse(slot.expiresAt);
-  return Number.isFinite(start) && Number.isFinite(end) && end <= start;
+  return sponsorshipWindowInvalid(slot);
 }
 
 function BusinessPicker({

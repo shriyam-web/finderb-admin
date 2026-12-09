@@ -18,7 +18,7 @@ async function loadAdmin(adminId: string) {
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from("admins")
-    .select("id, role, is_disabled, allowed_tabs, allowed_tab_modes")
+    .select("id, email, role, is_disabled, allowed_tabs, allowed_tab_modes")
     .eq("id", adminId)
     .maybeSingle();
   if (error || !data || data.is_disabled) return null;
@@ -27,6 +27,24 @@ async function loadAdmin(adminId: string) {
 
 function denied() {
   return NextResponse.json({ error: "You do not have access to Business Promotions." }, { status: 403 });
+}
+
+async function recordPromotionAudit(
+  supabase: ReturnType<typeof getSupabase>,
+  admin: { id: string; email?: string | null; role?: string | null },
+  input: { resourceId?: string | null; summary: string; before?: unknown; after?: unknown },
+) {
+  const { error } = await supabase.from("admin_audit_logs").insert({
+    admin_id: admin.id,
+    admin_email: admin.email || "unknown",
+    admin_role: admin.role || "admin",
+    action: "update",
+    resource_type: "business_promotion",
+    resource_id: input.resourceId || null,
+    summary: input.summary.slice(0, 500),
+    metadata: { before: input.before ?? null, after: input.after ?? null },
+  });
+  if (error) console.warn("[promotions] activity log failed", error.message);
 }
 
 async function businessesFor(ids: string[]) {
@@ -155,6 +173,11 @@ export async function POST(request: Request) {
       to_status: status,
       note: String(body.reason || ""),
     });
+    await recordPromotionAudit(supabase, admin, {
+      resourceId: String(body.id || ""),
+      summary: `Verification marked ${status}`,
+      after: { status, reason: String(body.reason || "").trim() },
+    });
     return NextResponse.json({ success: true });
   }
 
@@ -176,6 +199,11 @@ export async function POST(request: Request) {
       actor_admin_id: admin.id,
       action: "verification_deleted",
       note: "Verification removed. The business must apply again from the start.",
+    });
+    await recordPromotionAudit(supabase, admin, {
+      resourceId: id,
+      summary: "Removed a business verification",
+      before: { businessId },
     });
     return NextResponse.json({ success: true });
   }
@@ -213,6 +241,12 @@ export async function POST(request: Request) {
       to_status: next,
       note: String(body.note || ""),
     });
+    await recordPromotionAudit(supabase, admin, {
+      resourceId: String(body.id || ""),
+      summary: `Promotion status ${order.campaign_status} to ${next}`,
+      before: { status: order.campaign_status },
+      after: { status: next, note: String(body.note || "").trim() },
+    });
     return NextResponse.json({ success: true });
   }
 
@@ -228,6 +262,11 @@ export async function POST(request: Request) {
       views: Math.round(views),
       visits: Math.round(visits),
     };
+    const previousMetrics = await supabase
+      .from("promotion_orders")
+      .select("actual_reach, actual_views, actual_visits")
+      .eq("id", body.id)
+      .maybeSingle();
     const { error } = await supabase.from("promotion_orders").update({
       actual_reach: metrics.reach,
       actual_views: metrics.views,
@@ -241,6 +280,12 @@ export async function POST(request: Request) {
       action: "metrics",
       metrics,
       note: "Actual campaign results",
+    });
+    await recordPromotionAudit(supabase, admin, {
+      resourceId: String(body.id || ""),
+      summary: "Saved promotion results",
+      before: previousMetrics.data || null,
+      after: metrics,
     });
     return NextResponse.json({ success: true });
   }
@@ -262,6 +307,11 @@ export async function POST(request: Request) {
       action: "custom_plan",
       to_status: status,
       note: `${body.id} ${String(body.note || "")}`.trim(),
+    });
+    await recordPromotionAudit(supabase, admin, {
+      resourceId: String(body.id || ""),
+      summary: `Custom plan marked ${status}`,
+      after: { status, note: String(body.note || "").trim() },
     });
     return NextResponse.json({ success: true });
   }
@@ -289,6 +339,9 @@ export async function POST(request: Request) {
     if (!row.name || !row.coverage_label) {
       return NextResponse.json({ error: "Name and coverage are required." }, { status: 400 });
     }
+    const previousPackage = body.id
+      ? await supabase.from("promotion_packages").select("name, price_inr, reference_inr, active").eq("id", body.id).maybeSingle()
+      : null;
     const query = body.id
       ? supabase.from("promotion_packages").update(row).eq("id", body.id)
       : supabase.from("promotion_packages").insert({ ...row, id: String(body.newId || "").trim().toLowerCase() });
@@ -298,6 +351,12 @@ export async function POST(request: Request) {
       actor_admin_id: admin.id,
       action: body.id ? "package_update" : "package_create",
       note: `${row.name} ₹${row.price_inr}`,
+    });
+    await recordPromotionAudit(supabase, admin, {
+      resourceId: String(body.id || body.newId || ""),
+      summary: body.id ? `Updated package ${row.name}` : `Created package ${row.name}`,
+      before: previousPackage?.data || null,
+      after: { name: row.name, price_inr: row.price_inr, active: row.active },
     });
     return NextResponse.json({ success: true });
   }

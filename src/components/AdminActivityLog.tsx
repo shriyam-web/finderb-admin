@@ -9,6 +9,8 @@ const RESOURCE_LABEL: Record<string, string> = {
   merchant_listing: "Listing",
   site_settings: "Settings",
   site_mode: "Website mode",
+  business_promotion: "Promotion",
+  lead: "Lead",
   broadcast_email: "Email",
 };
 

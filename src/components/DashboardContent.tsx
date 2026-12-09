@@ -197,7 +197,7 @@ function QuickLink({
 }
 
 const ATTENTION_COUNTS = [
-  { tab: "Leads", label: "Leads", hint: "New in 7 days", key: "openLeads" },
+  { tab: "Leads", label: "Leads", hint: "Waiting, last 7 days", key: "openLeads" },
   { tab: "Reported Businesses", label: "Reported businesses", hint: "Still listed", key: "reportedBusinesses" },
   { tab: "Reviews", label: "Reviews", hint: "Open reports", key: "reviews" },
   { tab: "Change Requests", label: "Change requests", hint: "Waiting", key: "changeRequests" },

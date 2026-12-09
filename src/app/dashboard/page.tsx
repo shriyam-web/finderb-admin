@@ -358,6 +358,7 @@ interface Lead {
   source?: string | null;
   created_at: string;
   updated_at: string;
+  handled_at?: string | null;
   merchant_name?: string | null;
 }
 
@@ -3210,6 +3211,17 @@ export default function Dashboard() {
             categories={categories}
             merchants={activeMerchants}
             focusLeadId={todoFocus?.tab === "Leads" ? todoFocus.targetId : null}
+            canManage={hasFullTabAccess(adminSession, "Leads")}
+            auditActor={
+              adminSession
+                ? { id: adminSession.id, email: adminSession.email, role: adminSession.role }
+                : null
+            }
+            onLeadHandled={(id, handledAt) => {
+              setLeads((prev) =>
+                prev.map((lead) => (lead.id === id ? { ...lead, handled_at: handledAt } : lead)),
+              );
+            }}
           />
         );
       case "Categories":
@@ -4511,11 +4523,17 @@ function LeadsContent({
   categories,
   merchants,
   focusLeadId = null,
+  canManage = false,
+  auditActor = null,
+  onLeadHandled,
 }: {
   leads: Lead[];
   categories: Category[];
   merchants: Merchant[];
   focusLeadId?: string | null;
+  canManage?: boolean;
+  auditActor?: { id?: string | null; email?: string | null; role?: string | null } | null;
+  onLeadHandled: (id: string, handledAt: string | null) => void;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All Categories");
@@ -4524,6 +4542,37 @@ function LeadsContent({
   const [dateFilter, setDateFilter] = useState<
     "all" | "today" | "week" | "month"
   >("all");
+  const [leadBusy, setLeadBusy] = useState<string | null>(null);
+  const [leadError, setLeadError] = useState("");
+
+  const setHandled = async (lead: Lead, handled: boolean) => {
+    if (!canManage) return;
+    setLeadBusy(lead.id);
+    setLeadError("");
+    const supabase = createClient();
+    const handledAt = handled ? new Date().toISOString() : null;
+    const { error } = await supabase.from("leads").update({ handled_at: handledAt }).eq("id", lead.id);
+    setLeadBusy(null);
+    if (error) {
+      setLeadError(
+        error.message.includes("handled_at")
+          ? "Marking a lead handled needs db/leads_handled_at.sql run once in Supabase."
+          : error.message,
+      );
+      return;
+    }
+    onLeadHandled(lead.id, handledAt);
+    window.dispatchEvent(new Event(ADMIN_PANEL_REFRESH));
+    void logAdminAudit({
+      actor: auditActor,
+      action: "update",
+      resourceType: "lead",
+      resourceId: lead.id,
+      summary: handled ? `Marked a lead from ${lead.name} as handled` : `Reopened a lead from ${lead.name}`,
+      before: { handled_at: lead.handled_at || null },
+      after: { handled_at: handledAt },
+    });
+  };
 
   const categoryOptions = useMemo(() => {
     const names = new Set<string>();
@@ -4799,6 +4848,8 @@ function LeadsContent({
         )}
       </div>
 
+      {leadError ? <div className="admin-callout admin-callout-error">{leadError}</div> : null}
+
       <div className="admin-card">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -4822,12 +4873,15 @@ function LeadsContent({
                 <th className="px-4 py-3 text-xs font-medium text-slate-500">
                   Date
                 </th>
+                <th className="px-4 py-3 text-xs font-medium text-slate-500">
+                  Queue
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {pageItems.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center">
+                    <td colSpan={7} className="px-4 py-12 text-center">
                     <p className="text-sm text-slate-500">
                       {leads.length === 0
                         ? "No leads yet"
@@ -4896,6 +4950,27 @@ function LeadsContent({
                       <p className="text-xs text-slate-600 tabular-nums">
                         {new Date(lead.created_at).toLocaleString()}
                       </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      {lead.handled_at ? (
+                        <button
+                          type="button"
+                          className="admin-btn-secondary !px-2 !py-1 !text-xs"
+                          disabled={!canManage || leadBusy === lead.id}
+                          onClick={() => void setHandled(lead, false)}
+                        >
+                          Handled
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="admin-btn-primary !px-2 !py-1 !text-xs"
+                          disabled={!canManage || leadBusy === lead.id}
+                          onClick={() => void setHandled(lead, true)}
+                        >
+                          Mark handled
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

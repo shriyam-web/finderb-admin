@@ -2,6 +2,7 @@
 
 import { Dispatch, SetStateAction, useEffect, useMemo, useState } from "react";
 import { createClient } from "../../utils/supabase/client";
+import { siteWaitText } from "../lib/siteReflection";
 import AdminOverlay from "./AdminOverlay";
 import {
   ListSearchInput,
@@ -190,7 +191,7 @@ export default function FinderBJobsContent({
       });
 
       setSelectedJob(null);
-      alert(`Job "${job.title}" approved successfully.`);
+      alert(`Job "${job.title}" approved. ${siteWaitText("15m")}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
       alert(`Failed to approve job: ${message}`);
@@ -238,7 +239,7 @@ export default function FinderBJobsContent({
 
       setRejectingJob(null);
       setReason("");
-      alert(`Job "${rejectingJob.title}" rejected.`);
+      alert(`Job "${rejectingJob.title}" rejected. ${siteWaitText("15m")}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
       alert(`Failed to reject job: ${message}`);
@@ -270,6 +271,7 @@ export default function FinderBJobsContent({
       if (error) throw error;
 
       setJobs((prev) => prev.filter((j) => j.id !== job.id));
+      alert(`"${label}" deleted. ${siteWaitText("15m")}`);
       if (selectedJob?.id === job.id) setSelectedJob(null);
       if (rejectingJob?.id === job.id) {
         setRejectingJob(null);
@@ -405,17 +407,17 @@ export default function FinderBJobsContent({
             {
               label: "Pending",
               value: stats.pending,
-              color: "bg-amber-50 text-amber-800 border-amber-100",
+              color: "admin-callout admin-callout-warn",
             },
             {
               label: "Approved",
               value: stats.approved,
-              color: "bg-emerald-50 text-emerald-800 border-emerald-100",
+              color: "admin-callout admin-callout-ok",
             },
             {
               label: "Rejected",
               value: stats.rejected,
-              color: "bg-rose-50 text-rose-800 border-rose-100",
+              color: "admin-callout admin-callout-error",
             },
           ].map((item) => (
             <button
@@ -676,11 +678,11 @@ export default function FinderBJobsContent({
               </div>
 
               {selectedJob.rejection_reason && (
-                <div className="p-5 rounded-xl bg-rose-50 border border-rose-100">
-                  <p className="text-[9px] font-medium text-rose-600 mb-2">
+                <div className="admin-callout admin-callout-error">
+                  <p className="text-[9px] font-medium mb-2">
                     Rejection Reason
                   </p>
-                  <p className="text-[11px] leading-relaxed text-rose-900 whitespace-pre-wrap">
+                  <p className="text-[11px] leading-relaxed whitespace-pre-wrap">
                     {selectedJob.rejection_reason}
                   </p>
                 </div>

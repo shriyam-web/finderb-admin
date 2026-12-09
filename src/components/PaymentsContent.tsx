@@ -44,10 +44,8 @@ import {
   formatAmountInr,
   formatDateTime,
   isGenuinePaymentIssue,
-  istRangeStart,
   lifecycleLabel,
   mergePaymentHistory,
-  paymentInRange,
   paymentsForBusiness,
   paymentTypeLabel,
   subscriptionLifecycle,
@@ -56,6 +54,12 @@ import {
   type SubscriptionLifecycle,
   type SubscriptionRecord,
 } from "../lib/paymentUtils";
+import {
+  inCustomRange,
+  matchesDateFilter,
+  matchesExpiryFilter,
+  matchesPlanFilter,
+} from "../lib/paymentFilters";
 import AdminBarChart from "./AdminBarChart";
 
 type BusinessPaymentRow = {
@@ -164,48 +168,6 @@ function paymentStatusReason(payment: PaymentRecord, all: PaymentRecord[]): stri
   return "Checkout is still open — the merchant can still pay this attempt";
 }
 
-function matchesPlanFilter(
-  planName: string,
-  billingCycle: string,
-  filter: PlanFilter,
-): boolean {
-  if (filter === "all") return true;
-  if (filter === "starter") return planName === "Starter";
-  if (filter === "pro_annual") return billingCycle === "annual";
-  return (
-    planName === "Growth — Monthly" ||
-    (billingCycle === "monthly" && planName !== "Starter")
-  );
-}
-
-function matchesDateFilter(createdAt: string, filter: DateFilter): boolean {
-  if (filter === "all") return true;
-  const now = new Date();
-  if (filter === "today") return paymentInRange(createdAt, istRangeStart("today", now));
-  if (filter === "this_week") return paymentInRange(createdAt, istRangeStart("week", now));
-  if (filter === "this_month" || filter === "mtd") {
-    return paymentInRange(createdAt, istRangeStart("month", now));
-  }
-  const created = parseFinderbTimestamp(createdAt);
-  if (!created) return false;
-  const days = filter === "7d" ? 7 : filter === "30d" ? 30 : 90;
-  const cutoff = new Date(now);
-  cutoff.setDate(cutoff.getDate() - days);
-  return created >= cutoff;
-}
-
-function inCustomRange(createdAt: string, from: string, to: string): boolean {
-  const created = parseFinderbTimestamp(createdAt);
-  if (!created) return false;
-  if (from && created < new Date(`${from}T00:00:00+05:30`)) return false;
-  if (to) {
-    const end = new Date(`${to}T00:00:00+05:30`);
-    end.setDate(end.getDate() + 1);
-    if (created >= end) return false;
-  }
-  return true;
-}
-
 function formatDayInput(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   return new Date(`${value}T00:00:00+05:30`).toLocaleDateString("en-IN", {
@@ -221,19 +183,6 @@ function lifecycleBadgeClass(lifecycle: SubscriptionLifecycle) {
   if (lifecycle === "expired")
     return "bg-rose-500/10 text-rose-700 border-rose-200/80";
   return "bg-amber-500/10 text-amber-800 border-amber-200/80";
-}
-
-function matchesExpiryFilter(
-  planExpiresAt: string | null,
-  filter: ExpiryFilter,
-): boolean {
-  if (filter === "all") return true;
-  const days = daysUntilExpiry(planExpiresAt);
-  if (days === null) return filter === "expired" ? false : false;
-  if (filter === "expired") return days < 0;
-  if (filter === "expiring_7d") return days >= 0 && days <= 7;
-  if (filter === "expiring_30d") return days >= 0 && days <= 30;
-  return true;
 }
 
 function CopyableId({

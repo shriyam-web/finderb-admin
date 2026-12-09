@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../utils/supabase/client";
 import AdminContentLoader from "./AdminContentLoader";
 import { useAdminPanelRefresh } from "../lib/adminPanelRefresh";
+import { siteWaitText } from "../lib/siteReflection";
+import { AdminUnsavedNotice } from "./AdminCallout";
+import { confirmDiscard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 
 export type YoutubePlaylist = {
   id: string;
@@ -99,6 +102,7 @@ export default function YouTubePlaylistsContent({
 }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [playlists, setPlaylists] = useState<YoutubePlaylist[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [videos, setVideos] = useState<YoutubeVideo[]>([]);
@@ -109,12 +113,34 @@ export default function YouTubePlaylistsContent({
   const [newPlaylistTitle, setNewPlaylistTitle] = useState("");
   const [newPlaylistDescription, setNewPlaylistDescription] = useState("");
   const [editingTitle, setEditingTitle] = useState("");
+  const [titleTouched, setTitleTouched] = useState(false);
+  const titleTouchedRef = useRef(false);
+  const clearTitleTouch = () => {
+    titleTouchedRef.current = false;
+    setTitleTouched(false);
+  };
 
   const [videoUrl, setVideoUrl] = useState("");
   const [videoTitle, setVideoTitle] = useState("");
   const [videoTopic, setVideoTopic] = useState("");
 
   const selectedPlaylist = playlists.find((p) => p.id === selectedId) ?? null;
+  const titleDirty = Boolean(
+    selectedPlaylist && titleTouched && editingTitle.trim() !== selectedPlaylist.title.trim(),
+  );
+  const createDirty = Boolean(newPlaylistTitle.trim() || newPlaylistDescription.trim());
+  const videoDirty = Boolean(videoUrl.trim() || videoTitle.trim() || videoTopic.trim());
+  useUnsavedGuard(titleDirty || createDirty || videoDirty);
+
+  const choosePlaylist = (id: string) => {
+    if (id === selectedId) return;
+    if (!confirmDiscard(titleDirty || videoDirty)) return;
+    clearTitleTouch();
+    setVideoUrl("");
+    setVideoTitle("");
+    setVideoTopic("");
+    setSelectedId(id);
+  };
 
   const loadPlaylists = useCallback(async () => {
     setLoading(true);
@@ -213,7 +239,7 @@ export default function YouTubePlaylistsContent({
       return;
     }
     const playlist = playlists.find((p) => p.id === selectedId);
-    setEditingTitle(playlist?.title ?? "");
+    if (!titleTouchedRef.current) setEditingTitle(playlist?.title ?? "");
     loadVideos(selectedId);
   }, [selectedId, playlists, loadVideos]);
 
@@ -251,6 +277,7 @@ export default function YouTubePlaylistsContent({
 
     setNewPlaylistTitle("");
     setNewPlaylistDescription("");
+    setNotice(siteWaitText("15m"));
     await loadPlaylists();
     if (data?.id) setSelectedId(String(data.id));
   };
@@ -270,6 +297,8 @@ export default function YouTubePlaylistsContent({
       setError(updateError.message || "Could not update playlist");
       return;
     }
+    clearTitleTouch();
+    setNotice(siteWaitText("15m"));
     await loadPlaylists();
   };
 
@@ -291,6 +320,7 @@ export default function YouTubePlaylistsContent({
       setError(updateError.message || "Could not update publish state");
       return;
     }
+    setNotice(siteWaitText("15m"));
     await loadPlaylists();
   };
 
@@ -317,6 +347,7 @@ export default function YouTubePlaylistsContent({
       return;
     }
     setSelectedId(null);
+    setNotice(siteWaitText("15m"));
     await loadPlaylists();
   };
 
@@ -348,6 +379,7 @@ export default function YouTubePlaylistsContent({
       setError(err1?.message || err2?.message || "Could not reorder playlists");
       return;
     }
+    setNotice(siteWaitText("15m"));
     await loadPlaylists();
   };
 
@@ -397,6 +429,7 @@ export default function YouTubePlaylistsContent({
     setVideoUrl("");
     setVideoTitle("");
     setVideoTopic("");
+    setNotice(siteWaitText("15m"));
     await loadPlaylists();
     await loadVideos(selectedId);
   };
@@ -418,6 +451,7 @@ export default function YouTubePlaylistsContent({
       setError(updateError.message || "Could not update video");
       return;
     }
+    setNotice(siteWaitText("15m"));
     if (selectedId) await loadVideos(selectedId);
   };
 
@@ -436,6 +470,7 @@ export default function YouTubePlaylistsContent({
       setError(deleteError.message || "Could not delete video");
       return;
     }
+    setNotice(siteWaitText("15m"));
     await loadPlaylists();
     if (selectedId) await loadVideos(selectedId);
   };
@@ -469,6 +504,7 @@ export default function YouTubePlaylistsContent({
       setError(err1?.message || err2?.message || "Could not reorder videos");
       return;
     }
+    setNotice(siteWaitText("15m"));
     await loadVideos(selectedId);
   };
 
@@ -489,6 +525,11 @@ export default function YouTubePlaylistsContent({
       {error ? (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
+        </div>
+      ) : null}
+      {notice && !error ? (
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+          Saved. {notice}
         </div>
       ) : null}
 
@@ -522,9 +563,10 @@ export default function YouTubePlaylistsContent({
                     placeholder="Shown under the playlist on the homepage"
                   />
                 </label>
+                {createDirty ? <div className="mt-3"><AdminUnsavedNotice /></div> : null}
                 <button
                   type="submit"
-                  disabled={busy || !newPlaylistTitle.trim()}
+                  disabled={busy || !createDirty || !newPlaylistTitle.trim()}
                   className="admin-btn-primary mt-3 w-full disabled:opacity-50"
                 >
                   {busy ? "Working…" : "Create playlist"}
@@ -549,7 +591,7 @@ export default function YouTubePlaylistsContent({
                       >
                         <button
                           type="button"
-                          onClick={() => setSelectedId(playlist.id)}
+                          onClick={() => choosePlaylist(playlist.id)}
                           className="min-w-0 flex-1 text-left"
                         >
                           <p className="truncate text-sm font-semibold text-slate-900">
@@ -604,7 +646,11 @@ export default function YouTubePlaylistsContent({
                         Playlist title
                         <input
                           value={editingTitle}
-                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onChange={(e) => {
+                            titleTouchedRef.current = true;
+                            setTitleTouched(true);
+                            setEditingTitle(e.target.value);
+                          }}
                           className="admin-input mt-1 w-full"
                         />
                       </label>
@@ -621,19 +667,32 @@ export default function YouTubePlaylistsContent({
                         <button
                           type="button"
                           onClick={handleSavePlaylistTitle}
-                          disabled={busy || !editingTitle.trim()}
-                          className="admin-btn-secondary disabled:opacity-50"
+                          disabled={busy || !titleDirty}
+                          className="admin-btn-primary disabled:opacity-50"
                         >
                           Save title
                         </button>
+                        {titleDirty ? (
+                          <button
+                            type="button"
+                            className="admin-btn-secondary"
+                            onClick={() => {
+                              if (!confirmDiscard(titleDirty)) return;
+                              setEditingTitle(selectedPlaylist?.title ?? "");
+                              clearTitleTouch();
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={handleTogglePlaylistPublished}
                           disabled={busy}
                           className={`rounded-lg px-3 py-2 text-sm font-medium ${
                             selectedPlaylist.is_published
-                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                              : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                              ? "admin-status-pill admin-status-live"
+                              : "admin-status-pill admin-status-warn"
                           }`}
                         >
                           {selectedPlaylist.is_published ? "Published" : "Draft"} — toggle
@@ -651,14 +710,15 @@ export default function YouTubePlaylistsContent({
                       <span
                         className={`rounded-lg px-3 py-2 text-sm font-medium ${
                           selectedPlaylist.is_published
-                            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                            : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                            ? "admin-status-pill admin-status-live"
+                            : "admin-status-pill admin-status-warn"
                         }`}
                       >
                         {selectedPlaylist.is_published ? "Published" : "Draft"}
                       </span>
                     )}
                   </div>
+                  {titleDirty ? <div className="mt-3"><AdminUnsavedNotice /></div> : null}
                   {selectedPlaylist.description ? (
                     <p className="mt-3 break-words text-sm text-slate-500">{selectedPlaylist.description}</p>
                   ) : null}
@@ -669,7 +729,7 @@ export default function YouTubePlaylistsContent({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h2 className="text-sm font-semibold text-slate-900">Add video by link</h2>
                       {videos.length >= SOFT_VIDEO_CAP ? (
-                        <p className="text-xs font-medium text-amber-700">
+                        <p className="admin-callout admin-callout-warn">
                           Tip: homepage shows about {SOFT_VIDEO_CAP} videos per playlist
                         </p>
                       ) : null}
@@ -704,9 +764,10 @@ export default function YouTubePlaylistsContent({
                         />
                       </label>
                     </div>
+                    {videoDirty ? <div className="mt-3"><AdminUnsavedNotice /></div> : null}
                     <button
                       type="submit"
-                      disabled={busy || !videoUrl.trim()}
+                      disabled={busy || !videoDirty}
                       className="mt-3 rounded-lg bg-[#ff0033] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e6002f] disabled:opacity-50"
                     >
                       {busy ? "Working…" : "Add video"}

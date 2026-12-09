@@ -171,6 +171,16 @@ async function countCreatedSince(
   return count || 0;
 }
 
+async function countWaitingLeads(supabase: SupabaseClient, sinceIso: string): Promise<number> {
+  const waiting = await supabase
+    .from("leads")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", sinceIso)
+    .is("handled_at", null);
+  if (!waiting.error) return waiting.count || 0;
+  return countCreatedSince(supabase, "leads", sinceIso);
+}
+
 async function countOpenPositioning(supabase: SupabaseClient): Promise<number> {
   const { count, error } = await supabase
     .from("positioning_requests")
@@ -321,7 +331,7 @@ export async function GET(request: Request) {
 
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const [openLeads, reportedBusinesses, paidPositioning] = await Promise.all([
-      allowed("Leads") ? countCreatedSince(supabase, "leads", weekAgo) : 0,
+      allowed("Leads") ? countWaitingLeads(supabase, weekAgo) : 0,
       allowed("Reported Businesses") ? countAll(supabase, "business_reports") : 0,
       allowed("Paid Positioning Requests") ? countOpenPositioning(supabase) : 0,
     ]);

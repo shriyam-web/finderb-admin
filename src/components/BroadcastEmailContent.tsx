@@ -10,6 +10,7 @@ import {
   matchesRecipientFilter,
 } from "../lib/broadcastRecipient";
 import { formatDateTimeInr } from "../lib/formatDateTime";
+import { siteWaitText } from "../lib/siteReflection";
 
 type SentEmail = {
   id: string;
@@ -135,8 +136,8 @@ export default function BroadcastEmailContent({
       setNote({
         tone: "ok",
         text: json.persisted
-          ? "Delivered through Resend."
-          : "Delivered through Resend. History is saved in this browser; run supabase/admin_outbound_emails.sql so it stays after you switch computers.",
+          ? `Delivered through Resend. ${siteWaitText("off")}`
+          : `Delivered through Resend. History is saved in this browser; run supabase/admin_outbound_emails.sql so it stays after you switch computers. ${siteWaitText("off")}`,
       });
       void load();
     } catch (error) {
@@ -186,7 +187,7 @@ export default function BroadcastEmailContent({
               <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="admin-input min-h-[200px]" placeholder="Write the email" />
             </label>
             {note ? (
-              <p className={`rounded-lg px-3 py-2 text-sm ${note.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>
+              <p className={`admin-callout ${note.tone === "ok" ? "admin-callout-ok" : "admin-callout-error"}`}>
                 {note.text}
               </p>
             ) : null}

@@ -7,6 +7,7 @@ import {
   adminPasswordChecks,
   validateAdminPasswordChange,
 } from "../lib/adminPasswordPolicy";
+import { siteWaitText } from "../lib/siteReflection";
 
 type Step = "current" | "code" | "next" | "done";
 
@@ -121,7 +122,7 @@ export default function AdminChangePassword({
       setNextPassword("");
       setConfirmPassword("");
       setChangeToken("");
-      setNote(json.message || "Password updated.");
+      setNote(`${json.message || "Password updated."} ${siteWaitText("off")}`);
       setStep("done");
     } catch {
       setError("Could not reach FinderB. Try again.");
@@ -278,7 +279,7 @@ export default function AdminChangePassword({
           <p className="rounded-xl bg-emerald-50 px-3 py-3 text-sm text-emerald-800">{note}</p>
         ) : null}
 
-        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+        {error ? <p className="admin-callout admin-callout-error">{error}</p> : null}
         {note && step !== "done" ? <p className="text-sm text-slate-600">{note}</p> : null}
 
         <div className="flex gap-2 pt-1">

@@ -8,6 +8,7 @@ import {
   sanitizeBroadcastCtaUrl,
 } from "../lib/broadcastFields";
 import { formatDateTimeInr } from "../lib/formatDateTime";
+import { siteWaitText } from "../lib/siteReflection";
 import { ADMIN_PANEL_REFRESH } from "../lib/adminPanelRefresh";
 import {
   RECIPIENT_FILTERS,
@@ -190,7 +191,7 @@ export default function BroadcastsContent({
       });
       const json = (await res.json().catch(() => null)) as { success?: boolean; error?: string; message?: string } | null;
       if (!res.ok || !json?.success) throw new Error(json?.error || "Could not save this notification.");
-      setNote({ tone: "ok", text: json.message || "Sent." });
+      setNote({ tone: "ok", text: `${json.message || "Sent."} ${siteWaitText("off")}` });
       reset();
       await load();
     } catch (error) {
@@ -211,7 +212,7 @@ export default function BroadcastsContent({
       });
       const json = (await res.json().catch(() => null)) as { success?: boolean; error?: string; message?: string } | null;
       if (!res.ok || !json?.success) throw new Error(json?.error || "Could not update this notification.");
-      setNote({ tone: "ok", text: json.message || "Updated." });
+      setNote({ tone: "ok", text: `${json.message || "Updated."} ${siteWaitText("off")}` });
       await load();
     } catch (error) {
       setNote({ tone: "bad", text: error instanceof Error ? error.message : "Could not update this notification." });
@@ -344,7 +345,7 @@ export default function BroadcastsContent({
             </label>
 
             {note ? (
-              <p className={`rounded-lg px-3 py-2 text-sm ${note.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>
+              <p className={`admin-callout ${note.tone === "ok" ? "admin-callout-ok" : "admin-callout-error"}`}>
                 {note.text}
               </p>
             ) : null}

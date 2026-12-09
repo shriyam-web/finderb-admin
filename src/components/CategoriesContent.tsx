@@ -764,7 +764,7 @@ export default function CategoriesContent({
                     })}
                   </select>
                   {safeKind === 2 && !cat.parent_id && (
-                    <p className="mt-1 text-[11px] text-rose-600">
+                    <p className="admin-callout admin-callout-error mt-1">
                       A subcategory must belong to a Category.
                     </p>
                   )}
@@ -1113,7 +1113,7 @@ export default function CategoriesContent({
       </p>
 
       {categoryError && (
-        <div className="rounded-lg border border-amber-100 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+        <div className="admin-callout admin-callout-warn">
           {categoryError}
         </div>
       )}
