@@ -168,7 +168,7 @@ function BusinessPicker({
         </div>
       ) : null}
       {mismatch && merchant ? (
-        <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-950">
+        <p className="sponsor-category-warn">
           This business belongs to {categoryLabels(merchant.category)}, a different category than {categoryName}. You can keep it, or choose a business from {categoryName}.
         </p>
       ) : null}
@@ -223,9 +223,7 @@ function BusinessPicker({
                       <span className="block truncate text-[11px] text-slate-600">{categoryLabels(item.category)}</span>
                     </span>
                     <span
-                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                        sameCategory ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-950"
-                      }`}
+                      className={`sponsor-pick-tag ${sameCategory ? "is-same" : "is-other"}`}
                     >
                       {sameCategory ? "This category" : "Different category"}
                     </span>
@@ -587,7 +585,7 @@ const CategorySponsorshipEditor = forwardRef<
                     }}
                   />
                   {occupied && !merchant ? (
-                    <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-950">
+                    <p className="sponsor-category-warn">
                       Saved business {slot.businessId} is not in the current business list. You can keep it or clear it.
                     </p>
                   ) : null}
@@ -746,9 +744,9 @@ const CategorySponsorshipEditor = forwardRef<
                     }}
                   />
                   {!banner.businessId ? (
-                    <p className="text-[11px] font-medium text-amber-800">Choose a business before saving.</p>
+                    <p className="sponsor-category-warn">Choose a business before saving.</p>
                   ) : !merchant ? (
-                    <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-950">
+                    <p className="sponsor-category-warn">
                       Saved business {banner.businessId} is not in the current business list. You can keep it or clear it.
                     </p>
                   ) : null}

@@ -5740,3 +5740,49 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: rgba(255, 255, 255, 0.1);
   color: #dcfce7;
 }
+
+.sponsor-category-warn {
+  margin: 0;
+  border-radius: 0.5rem;
+  border: 1px solid #b45309;
+  background: #fffbeb;
+  color: #451a03;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-category-warn {
+  background: #451a03 !important;
+  border-color: #fbbf24 !important;
+  color: #fef3c7 !important;
+}
+
+.sponsor-pick-tag {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 0.12rem 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.sponsor-pick-tag.is-same {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.sponsor-pick-tag.is-other {
+  background: #fef3c7;
+  color: #451a03;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-pick-tag.is-same {
+  background: #052e16 !important;
+  color: #dcfce7 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .sponsor-pick-tag.is-other {
+  background: #451a03 !important;
+  color: #fef3c7 !important;
+}
