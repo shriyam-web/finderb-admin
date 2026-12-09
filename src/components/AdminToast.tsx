@@ -9,16 +9,19 @@ import {
   type ReactNode,
 } from "react";
 
+import { siteWaitText, type SiteWait } from "../lib/siteReflection";
+
 export type ToastTone = "success" | "error" | "info";
 
 type ToastItem = {
   id: number;
   message: string;
   tone: ToastTone;
+  wait?: SiteWait;
 };
 
 type ToastContextValue = {
-  toast: (message: string, tone?: ToastTone) => void;
+  toast: (message: string, tone?: ToastTone, wait?: SiteWait) => void;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -26,12 +29,12 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function AdminToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
-  const toast = useCallback((message: string, tone: ToastTone = "info") => {
+  const toast = useCallback((message: string, tone: ToastTone = "info", wait?: SiteWait) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
-    setItems((prev) => [...prev, { id, message, tone }]);
+    setItems((prev) => [...prev, { id, message, tone, wait }]);
     window.setTimeout(() => {
       setItems((prev) => prev.filter((item) => item.id !== id));
-    }, 3200);
+    }, wait ? 7000 : 3200);
   }, []);
 
   const value = useMemo(() => ({ toast }), [toast]);
@@ -51,7 +54,8 @@ export function AdminToastProvider({ children }: { children: ReactNode }) {
                   : "border-slate-200 bg-white text-slate-800"
             }`}
           >
-            {item.message}
+            <p>{item.message}</p>
+            {item.wait ? <p className="mt-1 text-xs font-medium">{siteWaitText(item.wait)}</p> : null}
           </div>
         ))}
       </div>
@@ -63,7 +67,7 @@ export function useAdminToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
     return {
-      toast: (message: string, tone: ToastTone = "info") => {
+      toast: (message: string, tone: ToastTone = "info", _wait?: SiteWait) => {
         if (tone === "error") {
           console.error(message);
         } else {
