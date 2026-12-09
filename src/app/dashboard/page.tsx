@@ -3110,6 +3110,12 @@ export default function Dashboard() {
               "Admin"
             }
             adminAvatar={adminSession?.avatarUrl || null}
+            adminRole={adminSession?.role || "admin"}
+            onLock={() => {
+              lockPanel();
+              setPanelGate("locking");
+            }}
+            onSignOut={handleLogout}
             loginLogs={loginLogs}
             maintenanceMode={siteMode === "maintenance"}
             canViewFinancialData={canViewFinancialData}
@@ -3482,6 +3488,12 @@ export default function Dashboard() {
               "Admin"
             }
             adminAvatar={adminSession?.avatarUrl || null}
+            adminRole={adminSession?.role || "admin"}
+            onLock={() => {
+              lockPanel();
+              setPanelGate("locking");
+            }}
+            onSignOut={handleLogout}
             loginLogs={loginLogs}
             maintenanceMode={siteMode === "maintenance"}
             canViewFinancialData={canViewFinancialData}
@@ -4211,39 +4223,6 @@ export default function Dashboard() {
                   );
                 }}
               />
-              <span
-                className={`admin-role-badge ${
-                  isDeveloper
-                    ? "normal-case admin-role-badge-developer"
-                    : isController
-                      ? "capitalize admin-role-badge-controller"
-                      : adminSession?.role === "super_admin"
-                        ? "capitalize admin-role-badge-super"
-                        : "capitalize admin-role-badge-admin"
-                }`}
-              >
-                {isDeveloper ? (
-                  <svg
-                    className="admin-role-badge-mark"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    aria-hidden
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M8 8L4 12l4 4M16 8l4 4-4 4"
-                    />
-                  </svg>
-                ) : (
-                  <span className="admin-role-badge-dot" aria-hidden />
-                )}
-                {isDeveloper
-                  ? "developer"
-                  : adminSession?.role?.replace("_", " ") || "Admin"}
-              </span>
               {canToggleColorMode && (
                 <button
                   type="button"

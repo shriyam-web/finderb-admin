@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -12,6 +12,9 @@ import {
   CreditCard,
   FileText,
   Layers,
+  Lock,
+  LogOut,
+  MoreHorizontal,
   Shield,
   TrendingUp,
   UserPlus,
@@ -231,6 +234,9 @@ export default function DashboardContent({
   sessionStartedAt,
   adminName,
   adminAvatar,
+  adminRole,
+  onLock,
+  onSignOut,
   loginLogs,
   maintenanceMode,
   canViewFinancialData,
@@ -256,6 +262,9 @@ export default function DashboardContent({
   sessionStartedAt: string | null;
   adminName: string;
   adminAvatar?: string | null;
+  adminRole: string;
+  onLock: () => void;
+  onSignOut: () => void;
   loginLogs: LoginLog[];
   maintenanceMode: boolean;
   canViewFinancialData: boolean;
@@ -332,6 +341,36 @@ export default function DashboardContent({
     .map((part) => part[0])
     .join("")
     .toUpperCase() || "A";
+  const roleKey =
+    adminRole === "developer" || adminRole === "controller" || adminRole === "super_admin"
+      ? adminRole
+      : "admin";
+  const roleClass =
+    roleKey === "developer"
+      ? "admin-role-badge normal-case admin-role-badge-developer"
+      : roleKey === "controller"
+        ? "admin-role-badge capitalize admin-role-badge-controller"
+        : roleKey === "super_admin"
+          ? "admin-role-badge capitalize admin-role-badge-super"
+          : "admin-role-badge capitalize admin-role-badge-admin";
+  const roleLabel = adminRole === "developer" ? "developer" : adminRole.replace(/_/g, " ") || "Admin";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    const onPointer = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+    };
+  }, [menuOpen]);
 
   const filteredActivities = useMemo(() => {
     if (activityFilter === "all") return recentActivities;
@@ -363,48 +402,69 @@ export default function DashboardContent({
             <span className="dash-hello-photo dash-hello-initials" aria-hidden>{initials}</span>
           )}
           <div className="min-w-0">
-            <p className={`dash-hello-status${maintenanceMode ? " is-warn" : ""}`}>
+            <h1 className="dash-hello-name">{adminName}</h1>
+            <span className={roleClass}>
+              {roleKey === "developer" ? (
+                <svg className="admin-role-badge-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 8L4 12l4 4M16 8l4 4-4 4" />
+                </svg>
+              ) : (
+                <span className="admin-role-badge-dot" aria-hidden />
+              )}
+              {roleLabel}
+            </span>
+          </div>
+        </div>
+        <div className="dash-hello-side">
+          <p className="dash-hello-facts">
+            <span className={`dash-hello-status${maintenanceMode ? " is-warn" : ""}`}>
               <i />
               {maintenanceMode ? "Maintenance" : "Platform active"}
-            </p>
-            <h1 className="dash-hello-name">{adminName}</h1>
+            </span>
+            <span className="dash-hello-rule" aria-hidden />
+            <span>Started <strong>{sessionStartLabel}</strong></span>
+            <span className="dash-hello-rule" aria-hidden />
+            <span className="dash-hello-timer">Session <strong>{sessionLengthLabel}</strong></span>
+          </p>
+          <div className="dash-hello-menu" ref={menuRef}>
+            <button
+              type="button"
+              className="dash-hello-more"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Session menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <MoreHorizontal aria-hidden />
+            </button>
+            {menuOpen ? (
+              <div className="dash-hello-pop" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onLock();
+                  }}
+                >
+                  <Lock aria-hidden />
+                  Lock system
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="is-danger"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSignOut();
+                  }}
+                >
+                  <LogOut aria-hidden />
+                  Sign out
+                </button>
+              </div>
+            ) : null}
           </div>
-        </div>
-        <div className="dash-hello-clocks">
-          <div className="dash-hello-clock">
-            <span>Session start</span>
-            <strong>{sessionStartLabel}</strong>
-          </div>
-          <div className="dash-hello-clock dash-hello-timer">
-            <span>Session timer</span>
-            <strong>{sessionLengthLabel}</strong>
-          </div>
-        </div>
-        <div className="dash-hello-actions">
-            {canAccessTab("Business Onboarding") && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("Business Onboarding")}
-                className="admin-btn-secondary"
-              >
-                Onboard business
-              </button>
-            )}
-            {canAccessTab("Merchants") && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("Merchants")}
-                className="admin-btn-primary"
-              >
-                <Building2 className="w-4 h-4" />
-                Partner queue
-                {stats.merchants.pendingKyc > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-white/25 text-[10px] font-bold">
-                    {stats.merchants.pendingKyc}
-                  </span>
-                )}
-              </button>
-            )}
         </div>
       </section>
 
