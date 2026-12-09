@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyPassword } from "../../../../lib/merchantPassword";
 import { findLockAccount } from "../../../../lib/remoteLockAccount";
+import { describeClient, sendRemoteLockNotice } from "../../../../lib/remoteLockEmail";
 
 const PIN_LENGTH = 4;
 const MAX_FAILS = 6;
@@ -34,6 +35,11 @@ function digits(value: unknown): string {
 function clientKey(request: Request, email: string) {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   return `${forwarded}:${email}`;
+}
+
+function requestedFrom(request: Request) {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Unknown address";
+  return `${describeClient(request.headers.get("user-agent"))} · ${forwarded}`;
 }
 
 export async function POST(request: Request) {
@@ -113,12 +119,22 @@ export async function POST(request: Request) {
     .from("admin_panel_pins")
     .update({ remote_lock_at: stamp, fail_count: 0, updated_at: stamp })
     .eq("admin_id", admin.id);
+  const outcome = saved.error ? "Signed out" : "Locked";
   if (saved.error) {
     await supabase
       .from("admins")
       .update({ session_epoch: Number(admin.session_epoch || 0) + 1 })
       .eq("id", admin.id);
-    return NextResponse.json({ success: true, loggedOut: true });
   }
-  return NextResponse.json({ success: true, locked: true });
+  const emailed = await sendRemoteLockNotice(supabase, {
+    adminId: admin.id,
+    email,
+    outcome,
+    at: stamp,
+    requestedFrom: requestedFrom(request),
+  });
+  if (saved.error) {
+    return NextResponse.json({ success: true, loggedOut: true, emailed });
+  }
+  return NextResponse.json({ success: true, locked: true, emailed });
 }
