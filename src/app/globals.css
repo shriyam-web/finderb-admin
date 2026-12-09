@@ -1181,10 +1181,18 @@ body {
   }
 
   .admin-panel-lock-pin {
-    color: #0f172a !important;
-    -webkit-text-fill-color: #0f172a !important;
-    caret-color: #0f172a !important;
+    color: var(--lock-pin, #0f172a) !important;
+    -webkit-text-fill-color: var(--lock-pin, #0f172a) !important;
+    caret-color: var(--lock-pin, #0f172a) !important;
     background: transparent !important;
+  }
+
+  html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-panel-lock-pin {
+    color: #f8fafc !important;
+    -webkit-text-fill-color: #f8fafc !important;
+    caret-color: #f8fafc !important;
+    background: transparent !important;
+    border-bottom-color: rgba(248, 250, 252, 0.45) !important;
   }
 
   .admin-panel-lock-pin::-ms-reveal,

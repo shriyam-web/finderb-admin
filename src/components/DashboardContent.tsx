@@ -467,7 +467,7 @@ export default function DashboardContent({
                   }}
                 >
                   <Lock aria-hidden />
-                  Lock system (Ctrl L to lock)
+                  Lock system<span className="admin-lock-shortcut"> (Ctrl L)</span>
                 </button>
                 <button
                   type="button"

@@ -553,6 +553,7 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-panel-lock {
   background: #141414 !important;
+  --lock-pin: #f8fafc;
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-panel-lock::before {
@@ -624,4 +625,14 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: transparent !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
   color: #f5f5f4 !important;
+}
+
+.admin-lock-shortcut {
+  display: none;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .admin-lock-shortcut {
+    display: inline;
+  }
 }
