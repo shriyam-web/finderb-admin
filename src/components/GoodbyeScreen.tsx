@@ -29,8 +29,8 @@ export default function GoodbyeScreen({
   ];
 
   return (
-    <div className="admin-goodbye fixed inset-0 z-[10000] flex items-center justify-center bg-[#f5f5f4] px-6 text-[#1c1917]">
-      <div className="admin-goodbye-card w-full max-w-sm rounded-2xl border border-stone-200 bg-white px-7 py-8 text-left shadow-none">
+    <div className="admin-goodbye fixed inset-0 z-[10000] flex items-center justify-center px-6">
+      <div className="admin-goodbye-card w-full max-w-sm rounded-2xl border px-7 py-8 text-left">
         <h1>Goodbye</h1>
         <p>This session is closed.</p>
         <dl>
