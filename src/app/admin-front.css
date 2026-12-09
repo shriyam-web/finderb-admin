@@ -754,3 +754,13 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-lock-card p {
   color: #d6d3d1 !important;
 }
+
+.admin-panel-lock-pin.is-masked {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
+
+.admin-panel-lock-pin.is-revealed {
+  -webkit-text-security: none;
+  text-security: none;
+}
