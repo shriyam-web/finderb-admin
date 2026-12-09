@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/favicon.ico",
-        destination: "/icon.png?v=5",
+        destination: "/icon.png?v=6",
         permanent: false,
       },
     ];
