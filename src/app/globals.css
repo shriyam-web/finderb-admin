@@ -5990,3 +5990,184 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #141414 !important;
   border-color: rgba(248, 250, 252, 0.28) !important;
 }
+
+/* Shared callouts, fields, and buttons for light, dark, gold, and silver.
+   New screens should use admin-callout-*, admin-field, and admin-btn-primary. */
+.admin-callout {
+  margin: 0;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.admin-callout-warn {
+  background: #fffbeb;
+  border-color: #b45309;
+  color: #451a03;
+}
+
+.admin-callout-error {
+  background: #fff1f2;
+  border-color: #e11d48;
+  color: #881337;
+}
+
+.admin-callout-ok {
+  background: #f0fdf4;
+  border-color: #15803d;
+  color: #14532d;
+}
+
+.admin-field {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.875rem;
+}
+
+.admin-field:focus {
+  outline: none;
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18);
+}
+
+.admin-btn-primary:disabled {
+  cursor: not-allowed;
+}
+
+.admin-attention {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.admin-attention-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  text-align: left;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 0.7rem 0.8rem;
+}
+
+.admin-attention-item strong {
+  font-size: 1.35rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-attention-item span {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.admin-attention-item small {
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.admin-attention-item.is-hot {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.admin-activity-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  border-radius: 0.65rem;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 0.65rem 0.75rem;
+}
+
+.admin-activity-meta,
+.admin-activity-who {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.admin-activity-summary {
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.admin-activity-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.25rem;
+  font-size: 0.68rem;
+  color: #334155;
+}
+
+.admin-nav-group-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-callout-warn {
+  background: #451a03 !important;
+  border-color: #fbbf24 !important;
+  color: #fef3c7 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-callout-error {
+  background: #4c0519 !important;
+  border-color: #fb7185 !important;
+  color: #ffe4e6 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-callout-ok {
+  background: #052e16 !important;
+  border-color: #4ade80 !important;
+  color: #dcfce7 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-field {
+  background: #141414 !important;
+  border-color: rgba(248, 250, 252, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-attention-item,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-activity-row {
+  background: #141414 !important;
+  border-color: rgba(248, 250, 252, 0.18) !important;
+  color: #f8fafc !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-attention-item.is-hot {
+  background: #451a03 !important;
+  border-color: #fbbf24 !important;
+  color: #fef3c7 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-attention-item small,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-activity-meta,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-activity-who,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-activity-diff {
+  color: #e2e8f0 !important;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, Dispatch, SetStateAction } from "react";
+import React, { useEffect, useMemo, useRef, useState, Dispatch, SetStateAction } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
@@ -36,6 +36,8 @@ import {
   useClientPage,
 } from "./AdminListControls";
 import { BlogCommentsSection } from "./BlogCommentsSection";
+import { AdminUnsavedNotice } from "./AdminCallout";
+import { confirmDiscard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -204,6 +206,7 @@ const Tiptap = ({
   content: string;
   onChange: (content: string) => void;
 }) => {
+  const skipFirst = useRef(true);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -222,6 +225,10 @@ const Tiptap = ({
     ],
     content: content,
     onUpdate: ({ editor }) => {
+      if (skipFirst.current) {
+        skipFirst.current = false;
+        return;
+      }
       onChange(editor.getHTML());
     },
     editorProps: {
@@ -313,6 +320,19 @@ export function BlogContent({
   const { page, setPage, totalPages, pageItems, pageSize, total } =
     useClientPage(filteredBlogs, 9, `${search}|${statusFilter}|${categoryFilter}`);
 
+  const baselineRef = useRef("");
+  const editingKey = editingBlog?.id || (isAddingBlog ? "new" : "");
+  useEffect(() => {
+    if (editingBlog) baselineRef.current = JSON.stringify(editingBlog);
+    else if (isAddingBlog) baselineRef.current = JSON.stringify(newItem);
+  }, [editingKey]);
+  const blogDirty = editingBlog
+    ? JSON.stringify(editingBlog) !== baselineRef.current
+    : isAddingBlog
+      ? JSON.stringify(newItem) !== baselineRef.current
+      : false;
+  useUnsavedGuard(blogDirty);
+
   const handleSave = async () => {
     if (!canManage) return;
     if (editingBlog) {
@@ -372,9 +392,11 @@ export function BlogContent({
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between">
         <button
-          onClick={() =>
-            isEditing ? setEditingBlog(null) : setIsAddingBlog(false)
-          }
+          onClick={() => {
+            if (!confirmDiscard(blogDirty)) return;
+            if (isEditing) setEditingBlog(null);
+            else setIsAddingBlog(false);
+          }}
           className="flex items-center gap-2 text-slate-500 hover:text-slate-900 transition-colors group"
         >
           <div className="p-2 rounded-full group-hover:bg-slate-100 transition-colors">
@@ -385,10 +407,11 @@ export function BlogContent({
 
         {canManage && (
           <div className="flex items-center gap-3">
+            {blogDirty ? <AdminUnsavedNotice /> : null}
             <button
               onClick={() => (isEditing ? handleSave() : handleCreate())}
-              disabled={!item.title || !item.content || uploading}
-              className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white text-[12px] font-semibold rounded-full hover:bg-slate-800 transition-all disabled:opacity-50"
+              disabled={!item.title || !item.content || uploading || !blogDirty}
+              className="admin-btn-primary disabled:opacity-50"
             >
               {isEditing ? <Save size={16} /> : <Send size={16} />}
               {isEditing ? "SAVE CHANGES" : "PUBLISH ARTICLE"}
@@ -439,6 +462,7 @@ export function BlogContent({
                 Content Editor
               </label>
               <Tiptap
+                key={isEditing ? item.id || "edit" : "new"}
                 content={item.content || ""}
                 onChange={(content) => setItem({ ...item, content })}
               />

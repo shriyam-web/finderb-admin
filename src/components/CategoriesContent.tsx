@@ -14,6 +14,7 @@ import CategorySponsorshipEditor, {
   type SponsorshipEditorHandle,
 } from "./CategorySponsorshipEditor";
 import { createClient } from "../../utils/supabase/client";
+import { logAdminAudit, type AdminAuditActor } from "../lib/adminAudit";
 import { uploadAdminImage } from "../utils/cloudinary";
 import {
   countPartnersForCategory,
@@ -237,6 +238,7 @@ export default function CategoriesContent({
   onCreateCategory,
   merchants,
   canManage = false,
+  auditActor = null,
 }: {
   categories: AdminCategory[];
   setCategories: Dispatch<SetStateAction<AdminCategory[]>>;
@@ -248,6 +250,7 @@ export default function CategoriesContent({
   onCreateCategory: (category: Partial<AdminCategory>) => Promise<void>;
   merchants: MerchantLite[];
   canManage?: boolean;
+  auditActor?: AdminAuditActor | null;
 }) {
   const [editingCategory, setEditingCategory] = useState<AdminCategory | null>(
     null,
@@ -422,12 +425,31 @@ export default function CategoriesContent({
   const handleSave = async () => {
     if (!canManage || !editingCategory) return;
     let next = editingCategory;
+    const rankingChange = sponsorshipRef.current?.auditPair() ?? null;
     if (sponsorshipRef.current) {
       const saved = await sponsorshipRef.current.save();
       if (!saved.ok) return;
       next = { ...editingCategory, ...saved.patch };
     }
+    const previous = categories.find((category) => category.id === editingCategory.id);
     await onUpdateCategory(next.name, next);
+    void logAdminAudit({
+      actor: auditActor,
+      action: "update",
+      resourceType: "category_rankings",
+      resourceId: editingCategory.id,
+      summary: `Saved rankings for ${next.name}`,
+      before: {
+        name: previous?.name || "",
+        status: previous?.status || "",
+        rankings: rankingChange?.before ?? null,
+      },
+      after: {
+        name: next.name,
+        status: next.status,
+        rankings: rankingChange?.after ?? null,
+      },
+    });
     setOccupancyVersion((version) => version + 1);
     setEditingCategory(null);
   };

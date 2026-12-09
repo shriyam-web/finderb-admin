@@ -8,6 +8,7 @@ import {
   type SetStateAction,
 } from "react";
 import { createClient } from "../../utils/supabase/client";
+import { logAdminAudit } from "../lib/adminAudit";
 import {
   adminNavTabNames,
   adminTabLabel,
@@ -477,6 +478,7 @@ export default function ManageAdminsContent({
       // Strict allow-list: locked and unknown tabs are dropped. Empty = zero tabs.
       const allowed_tab_modes = onlyGrantableModes(draftModes);
       const allowed_tabs = allowedTabsFromModes(allowed_tab_modes);
+      const previousModes = permissionsAdmin.allowed_tab_modes || {};
       const supabase = createClient();
       const { data, error } = await supabase
         .from("admins")
@@ -504,6 +506,15 @@ export default function ManageAdminsContent({
           ),
         );
         setPermissionsAdmin(null);
+        void logAdminAudit({
+          actor: adminSession,
+          action: "update",
+          resourceType: "admin_tab_access",
+          resourceId: permissionsAdmin.id,
+          summary: `Updated tab access for ${permissionsAdmin.email}`,
+          before: previousModes,
+          after: saved.allowed_tab_modes || {},
+        });
         flash(
           saved.allowed_tabs.length
             ? `Tab access updated (${saved.allowed_tabs.length} tab${saved.allowed_tabs.length === 1 ? "" : "s"})`

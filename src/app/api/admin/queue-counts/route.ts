@@ -152,6 +152,34 @@ function adRequestPending(row: Record<string, unknown>): boolean {
   );
 }
 
+async function countAll(supabase: SupabaseClient, table: string): Promise<number> {
+  const { count, error } = await supabase.from(table).select("id", { count: "exact", head: true });
+  if (error) return 0;
+  return count || 0;
+}
+
+async function countCreatedSince(
+  supabase: SupabaseClient,
+  table: string,
+  sinceIso: string,
+): Promise<number> {
+  const { count, error } = await supabase
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", sinceIso);
+  if (error) return 0;
+  return count || 0;
+}
+
+async function countOpenPositioning(supabase: SupabaseClient): Promise<number> {
+  const { count, error } = await supabase
+    .from("positioning_requests")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["new", "contacted"]);
+  if (error) return 0;
+  return count || 0;
+}
+
 async function exactCount(
   supabase: SupabaseClient,
   table: string,
@@ -291,6 +319,13 @@ export async function GET(request: Request) {
       })),
     ];
 
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const [openLeads, reportedBusinesses, paidPositioning] = await Promise.all([
+      allowed("Leads") ? countCreatedSince(supabase, "leads", weekAgo) : 0,
+      allowed("Reported Businesses") ? countAll(supabase, "business_reports") : 0,
+      allowed("Paid Positioning Requests") ? countOpenPositioning(supabase) : 0,
+    ]);
+
     let adsRequests = 0;
     if (allowed("Ads Request")) {
       const adRows = await supabase
@@ -329,6 +364,9 @@ export async function GET(request: Request) {
         ownershipRequests,
         jobReports,
         adsRequests,
+        openLeads,
+        reportedBusinesses,
+        paidPositioning,
       },
       items,
     });

@@ -95,6 +95,7 @@ import type { MerchantRequest } from "../../lib/merchantRequest";
 import { getBusinessProfileUrl } from "../../lib/site";
 import { requestListingLiveEmail } from "../../lib/requestListingLiveEmail";
 import { diffAuditChanges, logMerchantAudit } from "../../lib/merchantAudit";
+import { logAdminAudit } from "../../lib/adminAudit";
 import { mixedNameLanguageError } from "../../lib/singleLanguageName";
 import {
   CATEGORY_LEAD_BADGE,
@@ -556,6 +557,9 @@ type SidebarQueueCounts = {
   ownershipRequests: number;
   jobReports: number;
   adsRequests: number;
+  openLeads: number;
+  reportedBusinesses: number;
+  paidPositioning: number;
 };
 
 type AdminTodo = {
@@ -580,6 +584,9 @@ const EMPTY_QUEUE_COUNTS: SidebarQueueCounts = {
   ownershipRequests: 0,
   jobReports: 0,
   adsRequests: 0,
+  openLeads: 0,
+  reportedBusinesses: 0,
+  paidPositioning: 0,
 };
 
 const SIDEBAR_MIN = 220;
@@ -1221,6 +1228,7 @@ export default function Dashboard() {
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [navSearchOpen, setNavSearchOpen] = useState(false);
+  const [notLiveOpen, setNotLiveOpen] = useState(false);
   const [navQuery, setNavQuery] = useState("");
   const navSearchRef = useRef<HTMLInputElement>(null);
   const [showAdminProfile, setShowAdminProfile] = useState(false);
@@ -1700,6 +1708,9 @@ export default function Dashboard() {
             ownershipRequests: Number(data.counts.ownershipRequests) || 0,
             jobReports: Number(data.counts.jobReports) || 0,
             adsRequests: Number(data.counts.adsRequests) || 0,
+            openLeads: Number(data.counts.openLeads) || 0,
+            reportedBusinesses: Number(data.counts.reportedBusinesses) || 0,
+            paidPositioning: Number(data.counts.paidPositioning) || 0,
           });
           setQueueItems(Array.isArray(data.items) ? data.items : []);
         }
@@ -2231,6 +2242,15 @@ export default function Dashboard() {
       summary: "Approved merchant listing",
       changes: diffAuditChanges({ status: "Pending" }, { status: "Active" }),
     });
+    void logAdminAudit({
+      actor: adminSession,
+      action: "update",
+      resourceType: "merchant_listing",
+      resourceId: req.id,
+      summary: `Approved listing ${req.name}`,
+      before: { status: "Pending" },
+      after: { status: "Active" },
+    });
     void requestListingLiveEmail(adminSession?.id, req.id);
     toast(`${req.name} is now live on the public listing.`, "success", "15m");
   };
@@ -2313,6 +2333,18 @@ export default function Dashboard() {
         { status: "Pending" },
         { status: saved.status, listingHoldReason: reason },
       ),
+    });
+    void logAdminAudit({
+      actor: adminSession,
+      action: "update",
+      resourceType: "merchant_listing",
+      resourceId: target.id,
+      summary:
+        target.mode === "snooze"
+          ? `Snoozed listing ${target.name}`
+          : `Rejected listing ${target.name}`,
+      before: { status: "Pending" },
+      after: { status: saved.status, reason },
     });
     setListingDecision(null);
     toast(
@@ -2440,7 +2472,9 @@ export default function Dashboard() {
   const pendingCountForTab = (name: string): number => {
     if (name === "Merchants") return dashboardStats.merchants.pendingKyc;
     if (name === "Users") return dashboardStats.users.todayNew;
-    if (name === "Leads") return 0;
+    if (name === "Leads") return queueCounts.openLeads;
+    if (name === "Reported Businesses") return queueCounts.reportedBusinesses;
+    if (name === "Paid Positioning Requests") return queueCounts.paidPositioning;
     if (name === "Payments & Subscriptions") return 0;
     if (name === "Blogs") return blogs.filter((blog) => blog.status === "draft").length;
     if (name === "FinderB Jobs") {
@@ -3076,6 +3110,9 @@ export default function Dashboard() {
             canEditListings={canEditListings}
             canViewListingsQueue={canViewListingsQueue}
             canViewLoginLogs={isDeveloper}
+            canViewActivityLog={["developer", "controller", "super_admin"].includes(
+              String(adminSession?.role || ""),
+            )}
             queueCounts={queueCounts}
             todos={adminTodos}
             todosReady={!dataLoading && queueReady}
@@ -3185,6 +3222,11 @@ export default function Dashboard() {
             onCreateCategory={handleCreateCategory}
             merchants={activeMerchants}
             canManage={hasFullTabAccess(adminSession, "Categories")}
+            auditActor={
+              adminSession
+                ? { id: adminSession.id, email: adminSession.email, role: adminSession.role }
+                : null
+            }
           />
         );
       case "Movies":
@@ -3390,6 +3432,7 @@ export default function Dashboard() {
             isDeveloper={isDeveloper}
             adminId={adminSession?.id || ""}
             adminEmail={adminSession?.email || ""}
+            adminRole={adminSession?.role || ""}
             onSiteModeChange={handleSiteModeChange}
           />
         );
@@ -3422,6 +3465,9 @@ export default function Dashboard() {
             canEditListings={canEditListings}
             canViewListingsQueue={canViewListingsQueue}
             canViewLoginLogs={isDeveloper}
+            canViewActivityLog={["developer", "controller", "super_admin"].includes(
+              String(adminSession?.role || ""),
+            )}
             queueCounts={queueCounts}
             todos={adminTodos}
             todosReady={!dataLoading && queueReady}
@@ -3779,6 +3825,18 @@ export default function Dashboard() {
               return matchesQuery(entry, adminTabLabel(entry));
             });
             if (visibleEntries.length === 0) return null;
+            const isNotLive = group.label === "Not live yet";
+            const notLiveActive =
+              isNotLive &&
+              visibleEntries.some((entry) => {
+                if (typeof entry === "string") return entry === activeTab;
+                return (
+                  entry.name === activeTab ||
+                  entry.children.some((child) => child.name === activeTab)
+                );
+              });
+            const hideNotLive =
+              isNotLive && !sidebarCollapsed && !notLiveOpen && !menuQuery && !notLiveActive;
 
             const renderLeaf = (
               name: string,
@@ -3857,7 +3915,20 @@ export default function Dashboard() {
 
             return (
               <div key={group.label} className="admin-nav-group">
-                <p className="admin-nav-group-label">{group.label}</p>
+                {isNotLive ? (
+                  <button
+                    type="button"
+                    className="admin-nav-group-label admin-nav-group-toggle"
+                    onClick={() => setNotLiveOpen((open) => !open)}
+                    aria-expanded={!hideNotLive}
+                  >
+                    <span>Not live yet</span>
+                    <span>{hideNotLive ? "Show" : "Hide"}</span>
+                  </button>
+                ) : (
+                  <p className="admin-nav-group-label">{group.label}</p>
+                )}
+                {hideNotLive ? null : (
                 <div className="space-y-px">
                   {visibleEntries.map((entry) => {
                     if (!isNavBranch(entry)) {
@@ -3978,6 +4049,7 @@ export default function Dashboard() {
                     );
                   })}
                 </div>
+                )}
               </div>
             );
           })}

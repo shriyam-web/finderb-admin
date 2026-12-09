@@ -50,6 +50,7 @@ export type SponsorshipSaveResult =
 
 export type SponsorshipEditorHandle = {
   save: () => Promise<SponsorshipSaveResult>;
+  auditPair: () => { before: unknown; after: unknown } | null;
 };
 
 const SURFACES: { id: Surface; title: string; hint: string }[] = [
@@ -530,6 +531,17 @@ const CategorySponsorshipEditor = forwardRef<
   }
 
   useImperativeHandle(ref, () => ({
+    auditPair: () => {
+      if (!savedMark) return null;
+      try {
+        return {
+          before: JSON.parse(savedMark),
+          after: JSON.parse(sponsorshipSnapshot(slots, banners, removedBannerIds)),
+        };
+      } catch {
+        return null;
+      }
+    },
     save: async () => {
       if (!canManage) return { ok: false };
       try {

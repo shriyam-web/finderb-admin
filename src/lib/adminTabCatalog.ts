@@ -46,7 +46,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
   { label: "Broadcasts", items: ["Broadcasts", "Broadcast Email"] },
   { label: "Platform", items: ["Site Configurations", "Settings", "Manage Admins"] },
-  { label: "Inactive", items: ["News", "Movies", "FinderB E-commerce"] },
+  { label: "Not live yet", items: ["News", "Movies", "FinderB E-commerce"] },
 ];
 
 /** These stay closed for every account that is not the console owner. */

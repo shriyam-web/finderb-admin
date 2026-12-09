@@ -9,6 +9,8 @@ import {
 } from "../lib/siteRuntime";
 import AdminOverlay from "./AdminOverlay";
 import { useAdminPanelRefresh } from "../lib/adminPanelRefresh";
+import { siteWaitText } from "../lib/siteReflection";
+import { AdminCallout, AdminUnsavedNotice } from "./AdminCallout";
 
 type Props = {
   adminId: string;
@@ -58,6 +60,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [savedNote, setSavedNote] = useState("");
   const [until, setUntil] = useState("");
   const [code, setCode] = useState("");
   const [codeHint, setCodeHint] = useState("");
@@ -115,6 +118,15 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
     setError("");
     sentKeyRef.current = "";
   };
+
+  const requestClose = () => {
+    if (!window.confirm("Website mode is not saved. Close without saving?")) return;
+    closeModal();
+  };
+
+  const canApply =
+    code.replace(/\D/g, "").length === 6 &&
+    (pendingMode !== "maintenance" || (message.trim().length > 0 && until.length > 0));
 
   const sendCode = async () => {
     setBusy(true);
@@ -188,6 +200,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
       }
       setRuntime(data.runtime);
       onModeChange?.(effectiveSiteMode(data.runtime));
+      setSavedNote(siteWaitText("15m"));
       closeModal();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update website mode.");
@@ -218,6 +231,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
           Switch between live, text only, and maintenance. Every change is confirmed with a
           6-digit email code — no password.
         </p>
+        {savedNote ? <p className="mt-3 text-sm font-medium text-teal-800">{savedNote}</p> : null}
         {runtime && (
           <p className="text-xs text-slate-600 mt-3">
             Current: <span className="font-semibold">{siteModeLabel(effective)}</span>
@@ -268,7 +282,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
             </button>
           ) : null}
 
-          {error && !pendingMode ? <p className="text-sm text-rose-600">{error}</p> : null}
+          {error && !pendingMode ? <AdminCallout tone="error">{error}</AdminCallout> : null}
         </div>
       )}
 
@@ -278,7 +292,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
             type="button"
             className="absolute inset-0 bg-slate-900/40"
             aria-label="Close"
-            onClick={closeModal}
+            onClick={requestClose}
           />
           <div className="relative w-full max-w-md rounded-t-xl border border-slate-200 bg-white p-5 sm:rounded-2xl">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -290,6 +304,9 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
             <p className="text-xs text-slate-500 mt-1">
               We emailed a 6-digit code to the Developer inbox. Enter it to apply this mode.
             </p>
+            <div className="mt-3">
+              <AdminUnsavedNotice />
+            </div>
 
             {pendingMode === "maintenance" ? (
               <div className="mt-4 space-y-3">
@@ -301,7 +318,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
                     value={message}
                     onChange={(e) => setMessage(e.target.value.slice(0, 500))}
                     rows={3}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+                    className="admin-field"
                     placeholder="We are updating FinderB. Please check back after 6 pm."
                   />
                   <span className="text-[10px] text-slate-500">{message.length}/500</span>
@@ -314,7 +331,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
                     type="datetime-local"
                     value={until}
                     onChange={(e) => setUntil(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+                    className="admin-field"
                   />
                 </label>
               </div>
@@ -329,7 +346,7 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
                   inputMode="numeric"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm tracking-[0.3em]"
+                  className="admin-field tracking-[0.3em]"
                   placeholder="000000"
                   maxLength={6}
                   autoFocus
@@ -345,15 +362,15 @@ export default function SiteModePanel({ adminId, onModeChange }: Props) {
               </button>
             </div>
             {codeHint ? <p className="text-xs text-emerald-700 mt-2">{codeHint}</p> : null}
-            {error ? <p className="text-sm text-rose-600 mt-2">{error}</p> : null}
+            {error ? <div className="mt-2"><AdminCallout tone="error">{error}</AdminCallout></div> : null}
 
             <div className="mt-5 flex gap-2">
-              <button type="button" onClick={closeModal} className="admin-btn-secondary flex-1">
+              <button type="button" onClick={requestClose} className="admin-btn-secondary flex-1">
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !canApply}
                 onClick={() => void applyMode(pendingMode)}
                 className="admin-btn-primary flex-1"
               >

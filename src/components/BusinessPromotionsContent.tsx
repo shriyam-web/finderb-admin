@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminContentLoader from "./AdminContentLoader";
 import { inr } from "../lib/promotionOps";
+import { siteWaitText } from "../lib/siteReflection";
+import { AdminUnsavedNotice } from "./AdminCallout";
+import { confirmDiscard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 
 type PromoSection = "Verification" | "Orders" | "Custom" | "Packages";
 
@@ -165,6 +168,7 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
   const [section, setSection] = useState<(typeof SECTIONS)[number]>("Overview");
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState("");
+  const [savedNote, setSavedNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
@@ -177,6 +181,7 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
   const [metrics, setMetrics] = useState({ reach: "", views: "", visits: "" });
   const [statusChoice, setStatusChoice] = useState<Record<string, string>>({});
   const [campaignChoice, setCampaignChoice] = useState<Record<string, string>>({});
+  const [dirtyPackages, setDirtyPackages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!focus?.id) return;
@@ -223,10 +228,13 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
     setBusy(false);
     if (!response.ok) {
       setError(result.error || "That change was not saved.");
-      return;
+      return false;
     }
     setNote("");
+    setMetrics({ reach: "", views: "", visits: "" });
+    setSavedNote(siteWaitText("15m"));
     await load();
+    return true;
   };
 
   const orders = data?.orders || [];
@@ -244,6 +252,19 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
     });
   }, [orders, query, status, packageId, fromDate, toDate]);
   const open = orders.find((order) => order.id === selected) || null;
+  const statusDirty = Boolean(open && (campaignChoice[open.id] || open.campaign_status) !== open.campaign_status);
+  const noteDirty = note.trim().length > 0;
+  const metricsDirty = Boolean(metrics.reach || metrics.views || metrics.visits);
+  const orderDirty = statusDirty || noteDirty || metricsDirty;
+  const packageDirty = Object.values(dirtyPackages).some(Boolean);
+  useUnsavedGuard(orderDirty || packageDirty);
+  const leaveGuarded = (next: () => void) => {
+    if (!confirmDiscard(orderDirty || packageDirty)) return;
+    setDirtyPackages({});
+    setNote("");
+    setMetrics({ reach: "", views: "", visits: "" });
+    next();
+  };
   const history = (data?.audit || []).filter((row) => row.order_id === open?.id);
   const stats = data?.stats || {};
 
@@ -277,13 +298,14 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
       </div>
 
       {error ? <div className="admin-alert-error">{error}</div> : null}
+      {savedNote && !error ? <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{savedNote}</div> : null}
 
       <div className="admin-segmented flex-wrap">
         {SECTIONS.map((item) => (
           <button
             key={item}
             type="button"
-            onClick={() => setSection(item)}
+            onClick={() => leaveGuarded(() => setSection(item))}
             className={`admin-segmented-btn ${section === item ? "admin-segmented-btn-active" : "admin-segmented-btn-idle"}`}
           >
             {item}
@@ -455,7 +477,10 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
                     <tr
                       key={order.id}
                       id={`admin-focus-${order.id}`}
-                      onClick={() => setSelected(order.id)}
+                      onClick={() => {
+                        if (order.id === selected) return;
+                        leaveGuarded(() => setSelected(order.id));
+                      }}
                       className={`cursor-pointer ${selected === order.id ? "admin-row-selected" : ""}`}
                     >
                       <td>
@@ -545,7 +570,7 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
                     <button
                       type="button"
                       className="admin-btn-primary !text-xs !py-1.5"
-                      disabled={!canManage || busy}
+                      disabled={!canManage || busy || !statusDirty}
                       onClick={() => {
                         const status = campaignChoice[open.id] || open.campaign_status;
                         if (status === open.campaign_status) return;
@@ -555,13 +580,14 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
                       Update status
                     </button>
                   </div>
-                  <input className="admin-input" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Reason or note" />
+                  {orderDirty ? <AdminUnsavedNotice /> : null}
+                  <input className="admin-field" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Reason or note" />
                   {open.campaign_status === "completed" || open.campaign_status === "ad_active" ? (
                     <div className="grid grid-cols-1 gap-2">
-                      <input className="admin-input" value={metrics.reach} onChange={(event) => setMetrics({ ...metrics, reach: event.target.value })} placeholder="Reach" />
-                      <input className="admin-input" value={metrics.views} onChange={(event) => setMetrics({ ...metrics, views: event.target.value })} placeholder="Views" />
-                      <input className="admin-input" value={metrics.visits} onChange={(event) => setMetrics({ ...metrics, visits: event.target.value })} placeholder="Visits" />
-                      <button type="button" className="admin-btn-primary" disabled={!canManage || busy} onClick={() => void act({ action: "metrics", id: open.id, ...metrics })}>
+                      <input className="admin-field" value={metrics.reach} onChange={(event) => setMetrics({ ...metrics, reach: event.target.value })} placeholder="Reach" />
+                      <input className="admin-field" value={metrics.views} onChange={(event) => setMetrics({ ...metrics, views: event.target.value })} placeholder="Views" />
+                      <input className="admin-field" value={metrics.visits} onChange={(event) => setMetrics({ ...metrics, visits: event.target.value })} placeholder="Visits" />
+                      <button type="button" className="admin-btn-primary" disabled={!canManage || busy || !metricsDirty} onClick={() => void act({ action: "metrics", id: open.id, ...metrics })}>
                         Save results
                       </button>
                     </div>
@@ -654,6 +680,7 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
               key={item.id}
               id={`admin-focus-${item.id}`}
               className="admin-card p-4 space-y-2"
+              onInput={() => setDirtyPackages((current) => ({ ...current, [item.id]: true }))}
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
@@ -671,6 +698,8 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
                   sort_order: form.get("sort_order"),
                   active: form.get("active") === "on",
                   popular: form.get("popular") === "on",
+                }).then((ok) => {
+                  if (ok) setDirtyPackages((current) => ({ ...current, [item.id]: false }));
                 });
               }}
             >
@@ -687,7 +716,8 @@ export default function BusinessPromotionsContent({ adminId, canManage, focus = 
               <label className="admin-card-description block">Sort<input className="admin-input mt-1" name="sort_order" defaultValue={item.sort_order} /></label>
               <label className="flex items-center gap-2 text-sm"><input name="active" type="checkbox" defaultChecked={item.active} /> Active</label>
               <label className="flex items-center gap-2 text-sm"><input name="popular" type="checkbox" defaultChecked={item.popular} /> Popular</label>
-              <button className="admin-btn-primary" type="submit" disabled={!canManage || busy}>Save package</button>
+              {dirtyPackages[item.id] ? <AdminUnsavedNotice /> : null}
+              <button className="admin-btn-primary" type="submit" disabled={!canManage || busy || !dirtyPackages[item.id]}>Save package</button>
             </form>
           ))}
         </div>

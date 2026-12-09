@@ -24,6 +24,7 @@ import { formatActivityDate, formatActivityTime, formatSessionLength } from "../
 import type { DashboardStats } from "../lib/dashboardStats";
 import type { MerchantRequest } from "../lib/merchantRequest";
 import AdminBarChart from "./AdminBarChart";
+import AdminActivityLog from "./AdminActivityLog";
 import AdminTodoPanel from "./AdminTodoPanel";
 
 type ActivityItem = {
@@ -195,6 +196,54 @@ function QuickLink({
   );
 }
 
+function NeedsAttention({
+  counts,
+  canAccessTab,
+  onOpen,
+}: {
+  counts: {
+    openLeads: number;
+    reportedBusinesses: number;
+    changeRequests: number;
+    ownershipRequests: number;
+    adsRequests: number;
+    paidPositioning: number;
+    jobReports: number;
+  };
+  canAccessTab: (tab: string) => boolean;
+  onOpen: (tab: string) => void;
+}) {
+  const items = [
+    { tab: "Leads", label: "Leads", hint: "New in 7 days", count: counts.openLeads },
+    { tab: "Reported Businesses", label: "Reported businesses", hint: "Still listed", count: counts.reportedBusinesses },
+    { tab: "Change Requests", label: "Change requests", hint: "Waiting", count: counts.changeRequests },
+    { tab: "Ownership Requests", label: "Ownership", hint: "Waiting", count: counts.ownershipRequests },
+    { tab: "Ads Request", label: "Ads", hint: "Waiting", count: counts.adsRequests },
+    { tab: "Paid Positioning Requests", label: "Paid positioning", hint: "Open", count: counts.paidPositioning },
+    { tab: "Job Reports", label: "Job reports", hint: "Waiting", count: counts.jobReports },
+  ].filter((item) => canAccessTab(item.tab));
+  if (items.length === 0) return null;
+  return (
+    <section>
+      <h2 className="admin-card-title mb-2">Needs attention</h2>
+      <div className="admin-attention">
+        {items.map((item) => (
+          <button
+            key={item.tab}
+            type="button"
+            className={`admin-attention-item${item.count > 0 ? " is-hot" : ""}`}
+            onClick={() => onOpen(item.tab)}
+          >
+            <strong>{item.count}</strong>
+            <span>{item.label}</span>
+            <small>{item.hint}</small>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function DashboardContent({
   setActiveTab,
   merchantRequests,
@@ -212,6 +261,7 @@ export default function DashboardContent({
   canEditListings,
   canViewListingsQueue,
   canViewLoginLogs,
+  canViewActivityLog = false,
   queueCounts,
   todos,
   todosReady,
@@ -234,11 +284,16 @@ export default function DashboardContent({
   canEditListings: boolean;
   canViewListingsQueue: boolean;
   canViewLoginLogs: boolean;
+  canViewActivityLog?: boolean;
   queueCounts: {
     reviews: number;
     changeRequests: number;
     ownershipRequests: number;
     jobReports: number;
+    adsRequests: number;
+    openLeads: number;
+    reportedBusinesses: number;
+    paidPositioning: number;
   };
   todos: {
     id: string;
@@ -361,6 +416,14 @@ export default function DashboardContent({
           </div>
         </div>
       </div>
+
+      <NeedsAttention
+        canAccessTab={canAccessTab}
+        counts={queueCounts}
+        onOpen={setActiveTab}
+      />
+
+      {canViewActivityLog ? <AdminActivityLog /> : null}
 
       <AdminTodoPanel
         todos={todos}

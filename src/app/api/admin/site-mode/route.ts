@@ -140,6 +140,7 @@ export async function POST(request: Request) {
       startedAt = nowIso;
     }
 
+    const previous = await loadRuntime();
     const payload = {
       id: SITE_RUNTIME_ID,
       mode: mode as SiteMode,
@@ -169,6 +170,21 @@ export async function POST(request: Request) {
       },
       { onConflict: "key" },
     );
+
+    const { error: auditError } = await supabase.from("admin_audit_logs").insert({
+      admin_id: admin.id,
+      admin_email: admin.email || "unknown",
+      admin_role: admin.role || "developer",
+      action: "update",
+      resource_type: "site_mode",
+      resource_id: SITE_RUNTIME_ID,
+      summary: `Website mode set to ${mode}`,
+      metadata: {
+        before: { mode: previous.mode, message: previous.message, until: previous.until },
+        after: { mode, message: payload.message, until: payload.until },
+      },
+    });
+    if (auditError) console.warn("[site-mode] audit failed", auditError.message);
 
     return NextResponse.json({ success: true, runtime: await loadRuntime() });
   } catch (error) {

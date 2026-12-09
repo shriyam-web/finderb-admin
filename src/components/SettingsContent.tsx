@@ -2,6 +2,7 @@
 
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { createClient } from "../../utils/supabase/client";
+import { siteWaitText } from "../lib/siteReflection";
 import type { SiteMode } from "../lib/siteRuntime";
 import {
   ADMIN_SESSION_ACTIVE_MS,
@@ -14,6 +15,9 @@ import AdminChangePassword from "./AdminChangePassword";
 import AdminChangePin from "./AdminChangePin";
 import AdminOverlay from "./AdminOverlay";
 import SiteModePanel from "./SiteModePanel";
+import { AdminUnsavedNotice } from "./AdminCallout";
+import { logAdminAudit } from "../lib/adminAudit";
+import { confirmDiscard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 
 export interface Settings {
   maintenance: boolean;
@@ -75,6 +79,7 @@ export default function SettingsContent({
   isDeveloper = false,
   adminId = "",
   adminEmail = "",
+  adminRole = "",
   onSiteModeChange,
 }: {
   settings: Settings;
@@ -85,47 +90,62 @@ export default function SettingsContent({
   isDeveloper?: boolean;
   adminId?: string;
   adminEmail?: string;
+  adminRole?: string;
   onSiteModeChange?: (mode: SiteMode) => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [changingPassword, setChangingPassword] = useState(false);
   const [changingPin, setChangingPin] = useState(false);
+  const [savedNote, setSavedNote] = useState("");
+  const [compressionDraft, setCompressionDraft] = useState(settings.imageCompression);
+  const compressionDirty = compressionDraft !== settings.imageCompression;
+  useUnsavedGuard(compressionDirty);
   const loginPage = useClientPage(loginLogs, 10, String(loginLogs.length));
+
+  useEffect(() => {
+    setCompressionDraft(settings.imageCompression);
+  }, [settings.imageCompression]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
 
-  const toggleSetting = async (key: string) => {
-    if (!canManage) return;
-    if (key === "imageCompression" && !settings.imageCompression) {
+  const saveCompression = async () => {
+    if (!canManage || !compressionDirty) return;
+    if (compressionDraft && !settings.imageCompression) {
       alert(
         "Kindly switch to ImageKit CDN storage first to enable the image compression.",
       );
       return;
     }
-
-    const newValue = !settings[key];
-    const oldSettings = { ...settings };
-
-    setSettings({ ...settings, [key]: newValue });
-
+    const previous = settings.imageCompression;
+    setSettings({ ...settings, imageCompression: compressionDraft });
     try {
       const supabase = createClient();
       const { error } = await supabase
         .from("system_settings")
         .upsert(
-          { key, value: newValue, updated_at: new Date().toISOString() },
+          { key: "imageCompression", value: compressionDraft, updated_at: new Date().toISOString() },
           { onConflict: "key" },
         );
-
       if (error) throw error;
+      setSavedNote(siteWaitText("off"));
+      void logAdminAudit({
+        actor: { id: adminId, email: adminEmail, role: adminRole },
+        action: "update",
+        resourceType: "site_settings",
+        resourceId: "imageCompression",
+        summary: compressionDraft ? "Turned image compression on" : "Turned image compression off",
+        before: { imageCompression: previous },
+        after: { imageCompression: compressionDraft },
+      });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Unknown error";
       console.error("Error updating setting:", error);
       alert("Failed to update setting in database: " + message);
-      setSettings(oldSettings);
+      setSettings({ ...settings, imageCompression: previous });
+      setCompressionDraft(previous);
     }
   };
 
@@ -136,6 +156,7 @@ export default function SettingsContent({
         <p className="admin-page-subtitle">
           Manage platform configurations and global system settings.
         </p>
+        {savedNote ? <p className="text-sm font-medium text-teal-800">{savedNote}</p> : null}
         {!canManage && (
           <p className="text-xs text-amber-700 mt-1">
             View only — ask Controller for Edit on Settings.
@@ -218,16 +239,45 @@ export default function SettingsContent({
               <span className="text-xs text-slate-500 mt-0.5">{item.desc}</span>
             </div>
             <button
-              onClick={() => toggleSetting(item.key)}
+              type="button"
+              onClick={() => {
+                if (!canManage) return;
+                setCompressionDraft((value) => !value);
+              }}
               disabled={!canManage}
-              className={`w-11 h-6 rounded-full relative transition-colors disabled:opacity-50 disabled:pointer-events-none ${settings[item.key] ? "bg-primary" : "bg-slate-200"}`}
+              className={`w-11 h-6 rounded-full relative transition-colors disabled:opacity-50 disabled:pointer-events-none ${compressionDraft ? "bg-primary" : "bg-slate-200"}`}
             >
               <div
-                className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${settings[item.key] ? "translate-x-5" : "translate-x-0"}`}
+                className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${compressionDraft ? "translate-x-5" : "translate-x-0"}`}
               />
             </button>
           </div>
         ))}
+        {compressionDirty ? (
+          <div className="p-5 space-y-3">
+            <AdminUnsavedNotice />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                onClick={() => {
+                  if (!confirmDiscard(compressionDirty)) return;
+                  setCompressionDraft(settings.imageCompression);
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="admin-btn-primary"
+                disabled={!canManage || !compressionDirty}
+                onClick={() => void saveCompression()}
+              >
+                Save changes
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {canViewLoginLogs && (
