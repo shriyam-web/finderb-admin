@@ -11,6 +11,7 @@ const RESOURCE_LABEL: Record<string, string> = {
   site_mode: "Website mode",
   business_promotion: "Promotion",
   lead: "Lead",
+  ecosystem_health: "Ecosystem",
   broadcast_email: "Email",
 };
 

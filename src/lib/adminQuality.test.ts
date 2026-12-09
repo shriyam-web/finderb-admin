@@ -14,6 +14,12 @@ import {
   matchesExpiryFilter,
   matchesPlanFilter,
 } from "./paymentFilters";
+import {
+  checksRemaining,
+  ecosystemLanded,
+  ecosystemMeter,
+  istDayStartIso,
+} from "./ecosystemHealth";
 
 function slot(partial: Partial<SponsorshipSlotCheck> = {}): SponsorshipSlotCheck {
   return {
@@ -95,5 +101,26 @@ assert.equal(matchesExpiryFilter("2026-06-01T00:00:00+05:30", "expired", now), t
 assert.equal(matchesExpiryFilter("2026-06-18T00:00:00+05:30", "expiring_7d", now), true);
 assert.equal(matchesExpiryFilter("2026-07-20T00:00:00+05:30", "expiring_7d", now), false);
 assert.equal(matchesExpiryFilter("2026-07-20T00:00:00+05:30", "all", now), true);
+
+assert.equal(checksRemaining(0), 2);
+assert.equal(checksRemaining(1), 1);
+assert.equal(checksRemaining(2), 0);
+assert.equal(checksRemaining(9), 0);
+assert.equal(
+  ecosystemLanded("https://business.finderb.com", "https://finderb.com/business/register"),
+  "finderb.com/business/register",
+);
+assert.equal(ecosystemLanded("https://finderb.com", "https://finderb.com/"), null);
+assert.equal(ecosystemMeter("down", null), 8);
+assert.equal(ecosystemMeter("up", 200), 100);
+assert.ok(ecosystemMeter("slow", 2500) < ecosystemMeter("up", 400));
+assert.equal(
+  istDayStartIso(new Date("2026-12-09T18:29:00Z")),
+  new Date("2026-12-09T00:00:00+05:30").toISOString(),
+);
+assert.equal(
+  istDayStartIso(new Date("2026-12-09T18:30:00Z")),
+  new Date("2026-12-10T00:00:00+05:30").toISOString(),
+);
 
 console.log("adminQuality tests: all passed");

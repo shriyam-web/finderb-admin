@@ -10,6 +10,9 @@ type ProductHealth = {
   place: string;
   state: EcosystemState;
   ms: number | null;
+  status: number | null;
+  landed: string | null;
+  meter: number;
   detail: string;
 };
 
@@ -28,6 +31,12 @@ function sessionToken(): string {
   }
 }
 
+function factLine(product: ProductHealth): string {
+  if (product.status == null) return product.detail;
+  const http = `HTTP ${product.status}`;
+  return product.landed ? `${http} · lands on ${product.landed}` : http;
+}
+
 function clockLabel(iso: string | null): string {
   if (!iso) return "";
   const ms = Date.parse(iso);
@@ -43,26 +52,36 @@ export default function EcosystemHealth() {
   const [products, setProducts] = useState<ProductHealth[] | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [limitNote, setLimitNote] = useState("");
+  const [checksLeft, setChecksLeft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (manual: boolean) => {
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/ecosystem-health", {
+      const response = await fetch(manual ? "/api/admin/ecosystem-health?manual=1" : "/api/admin/ecosystem-health", {
         headers: { "x-admin-session": sessionToken() },
         cache: "no-store",
       });
       const json = (await response.json().catch(() => null)) as {
         error?: string;
         checkedAt?: string;
+        checksLeft?: number | null;
         products?: ProductHealth[];
       } | null;
+      if (response.status === 429) {
+        setChecksLeft(0);
+        setLimitNote(json?.error || "Both checks for today are used.");
+        return;
+      }
+      if (typeof json?.checksLeft === "number") setChecksLeft(json.checksLeft);
       if (!response.ok || !json?.products) {
         throw new Error(json?.error || "Could not check the ecosystem.");
       }
       setProducts(json.products);
       setCheckedAt(json.checkedAt || new Date().toISOString());
       setError("");
+      setLimitNote("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not check the ecosystem.");
     } finally {
@@ -71,17 +90,37 @@ export default function EcosystemHealth() {
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
 
   const rows: ProductHealth[] = products || ECOSYSTEM.map((product) => ({
     ...product,
     state: "down",
     ms: null,
+    status: null,
+    landed: null,
+    meter: 0,
     detail: error ? "Not checked" : "Checking",
   }));
-  const answered = products ? products.filter((product) => product.state !== "down").length : null;
+  const up = products ? products.filter((product) => product.state === "up").length : null;
+  const slow = products ? products.filter((product) => product.state === "slow").length : null;
+  const down = products ? products.filter((product) => product.state === "down").length : null;
+  const slowest = products?.reduce<ProductHealth | null>((best, product) => {
+    if (product.ms == null) return best;
+    if (!best || best.ms == null || product.ms > best.ms) return product;
+    return best;
+  }, null);
   const when = clockLabel(checkedAt);
+  const summary = products
+    ? `${up} up · ${slow} slow · ${down} down${slowest?.ms != null ? ` · slowest ${slowest.ms} ms` : ""}${when ? ` · ${when}` : ""}`
+    : "Checking the four public pages";
+  const buttonLabel = busy
+    ? "Checking"
+    : checksLeft === 0
+      ? "Used today"
+      : checksLeft == null
+        ? "Check again"
+        : `Check again · ${checksLeft} left`;
 
   return (
     <section className="admin-card">
@@ -89,15 +128,16 @@ export default function EcosystemHealth() {
         <div className="min-w-0">
           <h2 className="admin-card-title">FinderB Ecosystem</h2>
           <p className="admin-card-description">
-            {error
-              ? error
-              : products
-                ? `${answered} of ${products.length} answered${when ? ` · ${when}` : ""}`
-                : "Checking the four public pages"}
+            {error ? error : limitNote ? `${limitNote} ${summary}` : summary}
           </p>
         </div>
-        <button type="button" className="admin-btn-secondary !text-xs shrink-0" disabled={busy} onClick={() => void load()}>
-          {busy ? "Checking" : "Check again"}
+        <button
+          type="button"
+          className="admin-btn-secondary !text-xs shrink-0"
+          disabled={busy || checksLeft === 0}
+          onClick={() => void load(true)}
+        >
+          {buttonLabel}
         </button>
       </div>
       <div className="admin-eco">
@@ -119,8 +159,9 @@ export default function EcosystemHealth() {
                 </strong>
                 <span>{pending || missed || product.ms == null ? "—" : `${product.ms} ms`}</span>
               </div>
+              {pending || missed ? null : <p className="admin-eco-note">{factLine(product)}</p>}
               <div className={`admin-eco-meter is-${state}`} aria-hidden>
-                <span />
+                <span style={pending || missed ? undefined : { width: `${product.meter}%` }} />
               </div>
             </div>
           );

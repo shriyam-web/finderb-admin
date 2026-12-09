@@ -116,10 +116,16 @@
 }
 
 .admin-eco-place,
+.admin-eco-note,
 .admin-eco-status span {
   color: #64748b;
   font-size: 0.68rem;
   line-height: 1.3;
+}
+
+.admin-eco-note {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .admin-eco-status {
@@ -156,9 +162,9 @@
   height: 100%;
 }
 
-.admin-eco-meter.is-up > span { width: 100%; background: #15803d; }
-.admin-eco-meter.is-slow > span { width: 62%; background: #c2410c; }
-.admin-eco-meter.is-down > span { width: 10%; background: #be123c; }
+.admin-eco-meter.is-up > span { background: #15803d; }
+.admin-eco-meter.is-slow > span { background: #c2410c; }
+.admin-eco-meter.is-down > span { background: #be123c; }
 .admin-eco-meter.is-wait > span { width: 0; }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-attention-strip {
@@ -194,6 +200,7 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-eco-place,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-eco-note,
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-eco-status span {
   color: #cbd5e1 !important;
 }
