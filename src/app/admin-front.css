@@ -213,3 +213,155 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-eco-meter {
   background: rgba(248, 250, 252, 0.16) !important;
 }
+
+.dash-hello {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.1rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: 1.15rem;
+  border: 1px solid #fdba74;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(255, 237, 213, 0.95), transparent 42%),
+    linear-gradient(115deg, #ffffff 0%, #fff7ed 42%, #ffffff 100%);
+  box-shadow: 0 12px 28px rgba(154, 52, 18, 0.08);
+}
+
+.dash-hello-person {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.dash-hello-photo {
+  width: 3.65rem;
+  height: 3.65rem;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px #ea580c, 0 8px 16px rgba(234, 88, 12, 0.22);
+}
+
+.dash-hello-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.dash-hello-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.15rem;
+  color: #166534;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dash-hello-status i {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.16);
+}
+
+.dash-hello-status.is-warn {
+  color: #9a3412;
+}
+
+.dash-hello-status.is-warn i {
+  background: #ea580c;
+  box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.16);
+}
+
+.dash-hello-name {
+  margin: 0;
+  color: #1c1917;
+  font-size: 1.45rem;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.dash-hello-clocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.dash-hello-clock {
+  min-width: 8.2rem;
+  padding: 0.45rem 0.7rem 0.5rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.dash-hello-clock span {
+  display: block;
+  color: #9a3412;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.dash-hello-clock strong {
+  display: block;
+  margin-top: 0.12rem;
+  color: #1c1917;
+  font-size: 1rem;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.dash-hello-timer strong {
+  color: #c2410c;
+  font-size: 1.12rem;
+}
+
+.dash-hello-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello {
+  border-color: rgba(251, 146, 60, 0.45) !important;
+  background: linear-gradient(115deg, #1c1410 0%, #141414 55%, #1a120c 100%) !important;
+  box-shadow: none !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-name,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-clock strong {
+  color: #f8fafc !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-status {
+  color: #86efac !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-status.is-warn,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-clock span,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-timer strong {
+  color: #fdba74 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .dash-hello-clock {
+  background: #1c1917 !important;
+  border-color: rgba(251, 146, 60, 0.35) !important;
+}

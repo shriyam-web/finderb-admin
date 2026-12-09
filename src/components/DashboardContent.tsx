@@ -7,7 +7,6 @@ import {
   BarChart3,
   Briefcase,
   Building2,
-  Clock,
   CheckCircle2,
   ChevronRight,
   CreditCard,
@@ -230,6 +229,8 @@ export default function DashboardContent({
   recentActivities,
   stats,
   sessionStartedAt,
+  adminName,
+  adminAvatar,
   loginLogs,
   maintenanceMode,
   canViewFinancialData,
@@ -253,6 +254,8 @@ export default function DashboardContent({
   recentActivities: ActivityItem[];
   stats: DashboardStats;
   sessionStartedAt: string | null;
+  adminName: string;
+  adminAvatar?: string | null;
   loginLogs: LoginLog[];
   maintenanceMode: boolean;
   canViewFinancialData: boolean;
@@ -318,6 +321,17 @@ export default function DashboardContent({
   const sessionLengthLabel = Number.isFinite(startedMs)
     ? formatSessionLength(nowMs - startedMs)
     : "—";
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const photo = /^https?:\/\//i.test(adminAvatar?.trim() || "") && !photoFailed
+    ? adminAvatar!.trim()
+    : "";
+  const initials = adminName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "A";
 
   const filteredActivities = useMemo(() => {
     if (activityFilter === "all") return recentActivities;
@@ -336,35 +350,37 @@ export default function DashboardContent({
 
   return (
     <div className="space-y-4">
-      <div className="admin-platform-hero">
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              {maintenanceMode ? (
-                <span className="admin-status-pill admin-status-warn">
-                  Maintenance
-                </span>
-              ) : (
-                <span className="admin-status-pill admin-status-live">
-                  <span className="admin-status-dot" />
-                  Platform live
-                </span>
-              )}
-              <span className="text-[11px] text-slate-500 flex items-center gap-1 tabular-nums font-semibold">
-                <Clock className="w-3.5 h-3.5" />
-                Started {sessionStartLabel}
-                <span className="text-slate-300">·</span>
-                Session {sessionLengthLabel}
-              </span>
-            </div>
-            <h1 className="admin-page-title !mb-0">Dashboard</h1>
-            <p className="admin-page-subtitle !mt-1">
-              {canViewFinancialData
-                ? "Partners, listing approvals, leads, and revenue at a glance."
-                : "Partners, listing approvals, leads, and platform activity at a glance."}
+      <section className="dash-hello">
+        <div className="dash-hello-person">
+          {photo ? (
+            <img
+              src={photo}
+              alt=""
+              className="dash-hello-photo"
+              onError={() => setPhotoFailed(true)}
+            />
+          ) : (
+            <span className="dash-hello-photo dash-hello-initials" aria-hidden>{initials}</span>
+          )}
+          <div className="min-w-0">
+            <p className={`dash-hello-status${maintenanceMode ? " is-warn" : ""}`}>
+              <i />
+              {maintenanceMode ? "Maintenance" : "Platform active"}
             </p>
+            <h1 className="dash-hello-name">{adminName}</h1>
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
+        </div>
+        <div className="dash-hello-clocks">
+          <div className="dash-hello-clock">
+            <span>Session start</span>
+            <strong>{sessionStartLabel}</strong>
+          </div>
+          <div className="dash-hello-clock dash-hello-timer">
+            <span>Session timer</span>
+            <strong>{sessionLengthLabel}</strong>
+          </div>
+        </div>
+        <div className="dash-hello-actions">
             {canAccessTab("Business Onboarding") && (
               <button
                 type="button"
@@ -389,9 +405,8 @@ export default function DashboardContent({
                 )}
               </button>
             )}
-          </div>
         </div>
-      </div>
+      </section>
 
       <AdminTodoPanel
         todos={todos}

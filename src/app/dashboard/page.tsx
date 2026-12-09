@@ -3104,6 +3104,12 @@ export default function Dashboard() {
             sessionStartedAt={
               typeof adminSession?.startedAt === "string" ? adminSession.startedAt : null
             }
+            adminName={
+              adminSession?.displayName?.trim() ||
+              String(adminSession?.email || "").split("@")[0] ||
+              "Admin"
+            }
+            adminAvatar={adminSession?.avatarUrl || null}
             loginLogs={loginLogs}
             maintenanceMode={siteMode === "maintenance"}
             canViewFinancialData={canViewFinancialData}
@@ -3470,6 +3476,12 @@ export default function Dashboard() {
             sessionStartedAt={
               typeof adminSession?.startedAt === "string" ? adminSession.startedAt : null
             }
+            adminName={
+              adminSession?.displayName?.trim() ||
+              String(adminSession?.email || "").split("@")[0] ||
+              "Admin"
+            }
+            adminAvatar={adminSession?.avatarUrl || null}
             loginLogs={loginLogs}
             maintenanceMode={siteMode === "maintenance"}
             canViewFinancialData={canViewFinancialData}
