@@ -165,19 +165,19 @@ export default function AdminTodoPanel({
 
   return (
     <section className="admin-card overflow-hidden">
-      <div className="admin-card-header">
-        <div>
+      <div className="admin-card-header flex-wrap !items-start gap-2 sm:!items-center">
+        <div className="min-w-0">
           <h2 className="admin-card-title">Needs attention</h2>
           <p className="admin-card-description">
             {todosReady
               ? waitingCount
-                ? `${waitingCount} waiting · open a count to see that queue, or a row to open that item`
+                ? `${waitingCount} waiting · open a count or a row`
                 : "Nothing is waiting in the item list"
               : "Checking what needs a review"}
           </p>
         </div>
         {layout === "compact" && onOpenBoard ? (
-          <button type="button" className="admin-btn-secondary !text-xs" onClick={onOpenBoard}>
+          <button type="button" className="admin-btn-secondary !text-xs shrink-0" onClick={onOpenBoard}>
             Open full list
           </button>
         ) : null}

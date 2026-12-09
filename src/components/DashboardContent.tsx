@@ -26,6 +26,7 @@ import type { MerchantRequest } from "../lib/merchantRequest";
 import AdminBarChart from "./AdminBarChart";
 import AdminActivityLog from "./AdminActivityLog";
 import AdminTodoPanel from "./AdminTodoPanel";
+import EcosystemHealth from "./EcosystemHealth";
 
 type ActivityItem = {
   id: string;
@@ -1163,6 +1164,8 @@ export default function DashboardContent({
           )}
         </div>
       </div>
+
+      <EcosystemHealth />
     </div>
   );
 }

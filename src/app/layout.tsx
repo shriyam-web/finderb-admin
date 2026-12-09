@@ -7,6 +7,7 @@ import "./silver-theme.css";
 import "./dark-theme.css";
 import "./theme-contrast.css";
 import "./theme-visibility.css";
+import "./admin-front.css";
 
 const inter = localFont({
   src: "../fonts/Inter-latin.woff2",
