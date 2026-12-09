@@ -5,6 +5,7 @@ import {
   DEFAULT_SITE_CONFIG_FORM,
   type SiteConfigForm,
 } from "../lib/siteConfigAdmin";
+import AdminActivityLog from "./AdminActivityLog";
 import AdminContentLoader from "./AdminContentLoader";
 
 type Section = "Media" | "Plans" | "Promote" | "Contact";
@@ -450,6 +451,8 @@ export default function SiteConfigurationsContent({ adminId, canManage, focusSec
           </section>
         </div>
       ) : null}
+
+      <AdminActivityLog />
     </div>
   );
 }

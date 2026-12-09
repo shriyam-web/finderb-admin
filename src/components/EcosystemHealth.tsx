@@ -123,7 +123,7 @@ export default function EcosystemHealth() {
         : `Check again · ${checksLeft} left`;
 
   return (
-    <section className="admin-card">
+    <section id="finderb-ecosystem" className="admin-card">
       <div className="admin-card-header flex-wrap !items-start gap-2 sm:!items-center">
         <div className="min-w-0">
           <h2 className="admin-card-title">FinderB Ecosystem</h2>
@@ -145,25 +145,27 @@ export default function EcosystemHealth() {
           const pending = !products && !error;
           const missed = !products && Boolean(error);
           const state = pending || missed ? "wait" : product.state;
+          const latency = pending || missed || product.ms == null ? "—" : `${product.ms}`;
           return (
-            <div key={product.id} className="admin-eco-row">
-              <div className="min-w-0">
+            <article key={product.id} className={`admin-eco-cell is-${state}`}>
+              <div className="admin-eco-cell-top">
                 <a href={product.url} target="_blank" rel="noopener noreferrer" className="admin-eco-name">
                   {product.name}
                 </a>
-                <p className="admin-eco-place">{product.place}</p>
-              </div>
-              <div className="admin-eco-status">
                 <strong className={`admin-eco-state is-${state}`}>
                   {pending ? "Checking" : missed ? "Not checked" : STATE_LABEL[product.state]}
                 </strong>
-                <span>{pending || missed || product.ms == null ? "—" : `${product.ms} ms`}</span>
               </div>
-              {pending || missed ? null : <p className="admin-eco-note">{factLine(product)}</p>}
+              <p className="admin-eco-ms">
+                {latency}
+                {latency === "—" ? null : <span> ms</span>}
+              </p>
+              <p className="admin-eco-place">{product.place}</p>
+              <p className="admin-eco-note">{pending || missed ? product.detail : factLine(product)}</p>
               <div className={`admin-eco-meter is-${state}`} aria-hidden>
                 <span style={pending || missed ? undefined : { width: `${product.meter}%` }} />
               </div>
-            </div>
+            </article>
           );
         })}
       </div>

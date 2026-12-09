@@ -26,7 +26,6 @@ import { formatActivityDate, formatActivityTime, formatSessionLength } from "../
 import type { DashboardStats } from "../lib/dashboardStats";
 import type { MerchantRequest } from "../lib/merchantRequest";
 import AdminBarChart from "./AdminBarChart";
-import AdminActivityLog from "./AdminActivityLog";
 import AdminTodoPanel from "./AdminTodoPanel";
 import EcosystemHealth from "./EcosystemHealth";
 
@@ -244,7 +243,6 @@ export default function DashboardContent({
   canEditListings,
   canViewListingsQueue,
   canViewLoginLogs,
-  canViewActivityLog = false,
   queueCounts,
   todos,
   todosReady,
@@ -272,7 +270,6 @@ export default function DashboardContent({
   canEditListings: boolean;
   canViewListingsQueue: boolean;
   canViewLoginLogs: boolean;
-  canViewActivityLog?: boolean;
   queueCounts: {
     reviews: number;
     changeRequests: number;
@@ -354,6 +351,9 @@ export default function DashboardContent({
           ? "admin-role-badge capitalize admin-role-badge-super"
           : "admin-role-badge capitalize admin-role-badge-admin";
   const roleLabel = adminRole === "developer" ? "developer" : adminRole.replace(/_/g, " ") || "Admin";
+  const openEcosystem = () => {
+    document.getElementById("finderb-ecosystem")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -416,16 +416,35 @@ export default function DashboardContent({
           </div>
         </div>
         <div className="dash-hello-side">
-          <p className="dash-hello-facts">
-            <span className={`dash-hello-status${maintenanceMode ? " is-warn" : ""}`}>
-              <i />
-              {maintenanceMode ? "Maintenance" : "Platform active"}
-            </span>
+          <div className="dash-hello-facts">
+            <div className="dash-hello-live">
+              <span className={`dash-hello-status${maintenanceMode ? " is-warn" : ""}`}>
+                <i />
+                {maintenanceMode ? "Maintenance" : "Platform active"}
+              </span>
+              <span className="dash-hello-health">
+                Platform Health
+                <button type="button" onClick={openEcosystem} aria-label="Open FinderB website health">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18M12 3c2.4 2.5 3.6 5.6 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.6-3.6-9s1.2-6.5 3.6-9z" />
+                  </svg>
+                </button>
+                <button type="button" onClick={openEcosystem} aria-label="Open FinderB Play Store health">
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path fill="#4285F4" d="M4 3.4v17.2l9.2-8.6L4 3.4z" />
+                    <path fill="#34A853" d="M13.2 12 4 20.6l11.2-6.4-2-2.2z" />
+                    <path fill="#FBBC04" d="M4 3.4 15.2 9.8l-2 2.2L4 3.4z" />
+                    <path fill="#EA4335" d="M15.2 9.8 19.4 12c.8.4.8 1.6 0 2.1L15.2 16.4 13.2 12l2-2.2z" />
+                  </svg>
+                </button>
+              </span>
+            </div>
             <span className="dash-hello-rule" aria-hidden />
             <span>Started <strong>{sessionStartLabel}</strong></span>
             <span className="dash-hello-rule" aria-hidden />
             <span className="dash-hello-timer">Session <strong>{sessionLengthLabel}</strong></span>
-          </p>
+          </div>
           <div className="dash-hello-menu" ref={menuRef}>
             <button
               type="button"
@@ -477,8 +496,6 @@ export default function DashboardContent({
         attention={attentionCountsFor(queueCounts, canAccessTab)}
         onOpenTab={setActiveTab}
       />
-
-      {canViewActivityLog ? <AdminActivityLog /> : null}
 
       {/* Primary KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">

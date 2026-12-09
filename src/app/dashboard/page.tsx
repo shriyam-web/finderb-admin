@@ -3123,9 +3123,6 @@ export default function Dashboard() {
             canEditListings={canEditListings}
             canViewListingsQueue={canViewListingsQueue}
             canViewLoginLogs={isDeveloper}
-            canViewActivityLog={["developer", "controller", "super_admin"].includes(
-              String(adminSession?.role || ""),
-            )}
             queueCounts={queueCounts}
             todos={adminTodos}
             todosReady={!dataLoading && queueReady}
@@ -3501,9 +3498,6 @@ export default function Dashboard() {
             canEditListings={canEditListings}
             canViewListingsQueue={canViewListingsQueue}
             canViewLoginLogs={isDeveloper}
-            canViewActivityLog={["developer", "controller", "super_admin"].includes(
-              String(adminSession?.role || ""),
-            )}
             queueCounts={queueCounts}
             todos={adminTodos}
             todosReady={!dataLoading && queueReady}
