@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyPassword } from "../../../../lib/merchantPassword";
+import { findLockAccount } from "../../../../lib/remoteLockAccount";
 
 const PIN_LENGTH = 4;
 const MAX_FAILS = 6;
@@ -50,14 +51,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Too many attempts. Wait a few minutes and try again." }, { status: 429 });
   }
 
-  const { data: admin } = await supabase
-    .from("admins")
-    .select("id, is_disabled, session_epoch")
-    .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
-    .maybeSingle();
-  if (!admin || admin.is_disabled) {
-    return NextResponse.json({ error: "That PIN is not right." }, { status: 401 });
+  const account = await findLockAccount(email);
+  if (account.status === "missing" || account.status === "invalid") {
+    return NextResponse.json(
+      { missing: true, error: "No admin account uses this email." },
+      { status: 404 },
+    );
   }
+  if (account.status === "disabled") {
+    return NextResponse.json(
+      { missing: true, error: "This account is turned off, so it cannot be locked from a link." },
+      { status: 403 },
+    );
+  }
+  if (account.status !== "ready") {
+    return NextResponse.json({ error: "The panel lock is not available right now." }, { status: 503 });
+  }
+  const admin = { id: account.id, session_epoch: account.sessionEpoch };
 
   const { data: pinRow } = await supabase
     .from("admin_panel_pins")
