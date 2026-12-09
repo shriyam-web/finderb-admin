@@ -134,6 +134,8 @@ export default function OwnershipRequestsContent({
           : action === "reverse"
             ? "Transfer reversed. The previous login works again."
             : "Request denied.",
+        "success",
+        "off",
       );
       setNotes((current) => {
         const next = { ...current };

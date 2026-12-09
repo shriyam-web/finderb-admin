@@ -117,7 +117,11 @@ export default function AdsRequestsContent({
         toast(json.error || "Could not update this ad.", "error");
         return;
       }
-      toast(action === "approve" ? "Ad approved. The business can pay." : action === "deny" ? "Ad denied." : "Ad request deleted.");
+      toast(
+        action === "approve" ? "Ad approved. The business can pay." : action === "deny" ? "Ad denied." : "Ad request deleted.",
+        "success",
+        "off",
+      );
       setReasons((current) => {
         const next = { ...current };
         delete next[row.id];

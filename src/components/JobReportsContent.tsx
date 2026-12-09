@@ -111,7 +111,11 @@ export default function JobReportsContent({
         toast(json?.error || "Could not update this report.", "error");
         return;
       }
-      toast(action === "takedown" ? "Job removed. The business was notified." : "Report dismissed.");
+      toast(
+        action === "takedown" ? "Job removed. The business was notified." : "Report dismissed.",
+        "success",
+        action === "takedown" ? "15m" : "off",
+      );
       setNote("");
       await load();
       requestAdminPanelRefresh();

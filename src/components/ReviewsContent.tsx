@@ -224,7 +224,7 @@ export default function ReviewsContent({
         toast(json?.error || "Action failed.", "error");
         return;
       }
-      toast("Updated.", "success");
+      toast("Updated.", "success", "15m");
       setNote("");
       await load();
       requestAdminPanelRefresh();

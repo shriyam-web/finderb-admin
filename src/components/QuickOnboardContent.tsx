@@ -755,7 +755,14 @@ export default function QuickOnboardContent({
       }
       setCreated(data.business);
       setCreatedPassword(password);
-      toast("Merchant created", "success");
+      const listingIsLive = String(data.business?.status || "").toLowerCase() === "active";
+      toast(
+        listingIsLive
+          ? "Merchant created"
+          : "Merchant created. It stays off the public site until the listing is approved.",
+        "success",
+        listingIsLive ? "15m" : "off",
+      );
       onRegistered?.();
       window.scrollTo(0, 0);
       document.documentElement.scrollTop = 0;

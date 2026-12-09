@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "../../utils/supabase/client";
+import { siteWaitText } from "../lib/siteReflection";
 
 type CommentRow = {
   id: string;
@@ -27,6 +28,7 @@ export function BlogCommentsSection({
   const [error, setError] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
 
   const titles = useMemo(() => {
     const map = new Map<string, string>();
@@ -101,6 +103,7 @@ export function BlogCommentsSection({
       return;
     }
     setDrafts((prev) => ({ ...prev, [parent.id]: "" }));
+    setNotice(`Reply sent. ${siteWaitText("now")}`);
     await load();
   };
 
@@ -113,6 +116,7 @@ export function BlogCommentsSection({
         </p>
       </div>
       {error ? <p className="text-sm text-rose-700">{error}</p> : null}
+      {notice && !error ? <p className="text-sm text-teal-800">{notice}</p> : null}
       {loading ? <p className="text-sm text-slate-500">Loading comments…</p> : null}
       {!loading && parents.length === 0 ? (
         <p className="text-sm text-slate-500">No comments on blog articles yet.</p>

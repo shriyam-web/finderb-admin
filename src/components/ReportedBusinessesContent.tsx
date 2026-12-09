@@ -83,7 +83,7 @@ export default function ReportedBusinessesContent({
         toast(json?.error || "Could not remove this report.", "error");
         return;
       }
-      toast("Report removed.");
+      toast("Report removed.", "success", "off");
       setRows((current) => {
         const next = current.filter((item) => item.id !== row.id);
         const remaining = next.filter((item) => item.businessId === row.businessId).length;

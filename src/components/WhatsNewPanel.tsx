@@ -202,7 +202,7 @@ export default function WhatsNewPanel({
     setUnreadIds(nextUnread);
     onUnreadCountChange(nextUnread.length);
     setRemovingId(null);
-    toast("Removed for every admin", "success");
+    toast("Removed for every admin", "success", "off");
   };
 
   const latestUnreadId = unreadIds[0] ?? null;
@@ -254,7 +254,7 @@ export default function WhatsNewPanel({
     setUnreadIds([]);
     onUnreadCountChange(0);
     setMarkingAll(false);
-    toast("All updates marked as read", "success");
+    toast("All updates marked as read", "success", "off");
   };
 
   const badgeCount = open && hasLoaded ? unreadIds.length : unreadCount;

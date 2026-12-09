@@ -140,7 +140,11 @@ export default function ChangeRequestsContent({
         toast(json?.error || "Could not update this request.", "error");
         return;
       }
-      toast(action === "approve" ? "Change applied." : "Request rejected.");
+      toast(
+        action === "approve" ? "Change applied." : "Request rejected.",
+        "success",
+        action === "approve" ? "15m" : "off",
+      );
       setNote("");
       await load();
       requestAdminPanelRefresh();
