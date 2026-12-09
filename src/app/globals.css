@@ -6047,6 +6047,11 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   gap: 0.5rem;
 }
 
+.admin-attention-strip {
+  padding: 0 1rem 0.85rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
 .admin-attention-item {
   display: flex;
   flex-direction: column;
@@ -6150,6 +6155,10 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #141414 !important;
   border-color: rgba(248, 250, 252, 0.28) !important;
   color: #f8fafc !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-attention-strip {
+  border-bottom-color: rgba(248, 250, 252, 0.14) !important;
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-attention-item,

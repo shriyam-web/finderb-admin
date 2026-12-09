@@ -196,52 +196,27 @@ function QuickLink({
   );
 }
 
-function NeedsAttention({
-  counts,
-  canAccessTab,
-  onOpen,
-}: {
-  counts: {
-    openLeads: number;
-    reportedBusinesses: number;
-    changeRequests: number;
-    ownershipRequests: number;
-    adsRequests: number;
-    paidPositioning: number;
-    jobReports: number;
-  };
-  canAccessTab: (tab: string) => boolean;
-  onOpen: (tab: string) => void;
-}) {
-  const items = [
-    { tab: "Leads", label: "Leads", hint: "New in 7 days", count: counts.openLeads },
-    { tab: "Reported Businesses", label: "Reported businesses", hint: "Still listed", count: counts.reportedBusinesses },
-    { tab: "Change Requests", label: "Change requests", hint: "Waiting", count: counts.changeRequests },
-    { tab: "Ownership Requests", label: "Ownership", hint: "Waiting", count: counts.ownershipRequests },
-    { tab: "Ads Request", label: "Ads", hint: "Waiting", count: counts.adsRequests },
-    { tab: "Paid Positioning Requests", label: "Paid positioning", hint: "Open", count: counts.paidPositioning },
-    { tab: "Job Reports", label: "Job reports", hint: "Waiting", count: counts.jobReports },
-  ].filter((item) => canAccessTab(item.tab));
-  if (items.length === 0) return null;
-  return (
-    <section>
-      <h2 className="admin-card-title mb-2">Needs attention</h2>
-      <div className="admin-attention">
-        {items.map((item) => (
-          <button
-            key={item.tab}
-            type="button"
-            className={`admin-attention-item${item.count > 0 ? " is-hot" : ""}`}
-            onClick={() => onOpen(item.tab)}
-          >
-            <strong>{item.count}</strong>
-            <span>{item.label}</span>
-            <small>{item.hint}</small>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
+const ATTENTION_COUNTS = [
+  { tab: "Leads", label: "Leads", hint: "New in 7 days", key: "openLeads" },
+  { tab: "Reported Businesses", label: "Reported businesses", hint: "Still listed", key: "reportedBusinesses" },
+  { tab: "Reviews", label: "Reviews", hint: "Open reports", key: "reviews" },
+  { tab: "Change Requests", label: "Change requests", hint: "Waiting", key: "changeRequests" },
+  { tab: "Ownership Requests", label: "Ownership", hint: "Waiting", key: "ownershipRequests" },
+  { tab: "Ads Request", label: "Ads", hint: "Waiting", key: "adsRequests" },
+  { tab: "Paid Positioning Requests", label: "Paid positioning", hint: "Open", key: "paidPositioning" },
+  { tab: "Job Reports", label: "Job reports", hint: "Waiting", key: "jobReports" },
+] as const;
+
+export function attentionCountsFor(
+  counts: Record<(typeof ATTENTION_COUNTS)[number]["key"], number>,
+  canAccessTab: (tab: string) => boolean,
+) {
+  return ATTENTION_COUNTS.filter((item) => canAccessTab(item.tab)).map((item) => ({
+    tab: item.tab,
+    label: item.label,
+    hint: item.hint,
+    count: counts[item.key] || 0,
+  }));
 }
 
 export default function DashboardContent({
@@ -417,21 +392,17 @@ export default function DashboardContent({
         </div>
       </div>
 
-      <NeedsAttention
-        canAccessTab={canAccessTab}
-        counts={queueCounts}
-        onOpen={setActiveTab}
-      />
-
-      {canViewActivityLog ? <AdminActivityLog /> : null}
-
       <AdminTodoPanel
         todos={todos}
         todosReady={todosReady}
         layout="compact"
         onOpenTodo={onOpenTodo}
         onOpenBoard={onOpenTodoBoard}
+        attention={attentionCountsFor(queueCounts, canAccessTab)}
+        onOpenTab={setActiveTab}
       />
+
+      {canViewActivityLog ? <AdminActivityLog /> : null}
 
       {/* Primary KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -478,54 +449,6 @@ export default function DashboardContent({
           />
         )}
       </div>
-
-      {(canAccessTab("Reviews") ||
-        canAccessTab("Change Requests") ||
-        canAccessTab("Ownership Requests") ||
-        canAccessTab("Job Reports")) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          {canAccessTab("Reviews") && (
-            <StatCard
-              label="Reviews"
-              value={queueCounts.reviews}
-              sub="Open reports from users and businesses"
-              icon={Shield}
-              accent={queueCounts.reviews ? "amber" : "slate"}
-              onClick={() => setActiveTab("Reviews")}
-            />
-          )}
-          {canAccessTab("Change Requests") && (
-            <StatCard
-              label="Change requests"
-              value={queueCounts.changeRequests}
-              sub="Name and category edits"
-              icon={FileText}
-              accent={queueCounts.changeRequests ? "amber" : "slate"}
-              onClick={() => setActiveTab("Change Requests")}
-            />
-          )}
-          {canAccessTab("Ownership Requests") && (
-            <StatCard
-              label="Ownership requests"
-              value={queueCounts.ownershipRequests}
-              sub="Claims on existing listings"
-              icon={Building2}
-              accent={queueCounts.ownershipRequests ? "amber" : "slate"}
-              onClick={() => setActiveTab("Ownership Requests")}
-            />
-          )}
-          {canAccessTab("Job Reports") && (
-            <StatCard
-              label="Job reports"
-              value={queueCounts.jobReports}
-              sub="Reported job posts"
-              icon={Briefcase}
-              accent={queueCounts.jobReports ? "amber" : "slate"}
-              onClick={() => setActiveTab("Job Reports")}
-            />
-          )}
-        </div>
-      )}
 
       {canAccessTab("Merchants") && (
         <section className="admin-card p-4">

@@ -118,18 +118,29 @@ function todoMark(kind: string): string {
   return "📌";
 }
 
+export type AttentionCount = {
+  tab: string;
+  label: string;
+  hint: string;
+  count: number;
+};
+
 export default function AdminTodoPanel({
   todos,
   todosReady,
   layout,
   onOpenTodo,
   onOpenBoard,
+  attention = [],
+  onOpenTab,
 }: {
   todos: AdminTodoItem[];
   todosReady: boolean;
   layout: "compact" | "board";
   onOpenTodo: (item: AdminTodoItem) => void;
   onOpenBoard?: () => void;
+  attention?: AttentionCount[];
+  onOpenTab?: (tab: string) => void;
 }) {
   const rows = useLeavingTodos(todos);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -156,21 +167,37 @@ export default function AdminTodoPanel({
     <section className="admin-card overflow-hidden">
       <div className="admin-card-header">
         <div>
-          <h2 className="admin-card-title">{layout === "board" ? "To-do" : "To-do"}</h2>
+          <h2 className="admin-card-title">Needs attention</h2>
           <p className="admin-card-description">
             {todosReady
               ? waitingCount
-                ? `${waitingCount} waiting · grouped by type`
-                : "Refreshes every 5 minutes"
+                ? `${waitingCount} waiting · open a count to see that queue, or a row to open that item`
+                : "Nothing is waiting in the item list"
               : "Checking what needs a review"}
           </p>
         </div>
         {layout === "compact" && onOpenBoard ? (
           <button type="button" className="admin-btn-secondary !text-xs" onClick={onOpenBoard}>
-            Open to-do
+            Open full list
           </button>
         ) : null}
       </div>
+      {attention.length > 0 && onOpenTab ? (
+        <div className="admin-attention admin-attention-strip">
+          {attention.map((item) => (
+            <button
+              key={item.tab}
+              type="button"
+              className={`admin-attention-item${item.count > 0 ? " is-hot" : ""}`}
+              onClick={() => onOpenTab(item.tab)}
+            >
+              <strong>{item.count}</strong>
+              <span>{item.label}</span>
+              <small>{item.hint}</small>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {!todosReady ? (
         <p className="px-4 py-6 text-sm text-slate-500">Loading the queue…</p>
       ) : groups.length === 0 ? (

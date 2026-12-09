@@ -30,7 +30,7 @@ import FinderBJobsContent, {
 import YouTubePlaylistsContent from "../../components/YouTubePlaylistsContent";
 import TouristPlacesContent from "../../components/TouristPlacesContent";
 import PaymentsContent from "../../components/PaymentsContent";
-import DashboardContent from "../../components/DashboardContent";
+import DashboardContent, { attentionCountsFor } from "../../components/DashboardContent";
 import AdminContentLoader from "../../components/AdminContentLoader";
 import AdminUniversalSearch from "../../components/AdminUniversalSearch";
 import MomoIntro from "../../components/MomoIntro";
@@ -3538,7 +3538,7 @@ export default function Dashboard() {
       <div className="min-h-screen bg-slate-50 px-4 py-6 sm:px-8">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-slate-500">To-do only</p>
+            <p className="text-sm text-slate-500">Needs attention</p>
             <button
               type="button"
               className="admin-btn-secondary"
@@ -3554,6 +3554,12 @@ export default function Dashboard() {
             layout="board"
             todos={adminTodos}
             todosReady={!dataLoading && queueReady}
+            attention={attentionCountsFor(queueCounts, (tab) => hasTabAccess(adminSession, tab))}
+            onOpenTab={(tab) => {
+              window.history.replaceState(null, "", "/dashboard");
+              setTodoBoard(false);
+              setActiveTab(tab);
+            }}
             onOpenTodo={(item) => {
               window.history.replaceState(null, "", "/dashboard");
               setTodoBoard(false);
