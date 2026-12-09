@@ -175,6 +175,30 @@ function duplicatePosition(slots: SlotDraft[], index: number) {
   return null;
 }
 
+function sponsorshipSnapshot(
+  nextSlots: Record<Surface, SlotDraft[]>,
+  nextBanners: BannerDraft[],
+  removed: string[],
+) {
+  return JSON.stringify({
+    slots: nextSlots,
+    banners: nextBanners.map((banner) => ({
+      key: banner.key,
+      id: banner.id || "",
+      imageUrl: banner.imageUrl,
+      businessId: banner.businessId,
+      active: banner.active,
+    })),
+    removed,
+  });
+}
+
+function businessLabel(id: string, list: MerchantLite[]) {
+  const trimmed = id.trim();
+  if (!trimmed) return "empty";
+  return list.find((merchant) => merchant.id === trimmed)?.name || "a business that is not in the list";
+}
+
 function invalidWindow(slot: SlotDraft) {
   if (!slot.startsAt || !slot.expiresAt) return false;
   const start = Date.parse(slot.startsAt);
@@ -313,9 +337,10 @@ const CategorySponsorshipEditor = forwardRef<
     categories: CategoryRef[];
     merchants: MerchantLite[];
     canManage: boolean;
+    onDirtyChange?: (dirty: boolean) => void;
   }
 >(function CategorySponsorshipEditor(
-  { categoryId, categoryName, categories, merchants, canManage },
+  { categoryId, categoryName, categories, merchants, canManage, onDirtyChange },
   ref,
 ) {
   const [slots, setSlots] = useState(emptySlots);
@@ -327,6 +352,7 @@ const CategorySponsorshipEditor = forwardRef<
   const [openField, setOpenField] = useState<string | null>(null);
   const [onlyThisCategory, setOnlyThisCategory] = useState(true);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [savedMark, setSavedMark] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -382,17 +408,17 @@ const CategorySponsorshipEditor = forwardRef<
           next.results[position - 1].businessId = businessId;
         });
       }
+      const loadedBanners = (bannerRes.data ?? []).map((row) => ({
+        key: row.id,
+        id: row.id,
+        imageUrl: row.image_url || "",
+        businessId: row.business_id || "",
+        active: row.active !== false,
+      }));
       setSlots(next);
-      setBanners(
-        (bannerRes.data ?? []).map((row) => ({
-          key: row.id,
-          id: row.id,
-          imageUrl: row.image_url || "",
-          businessId: row.business_id || "",
-          active: row.active !== false,
-        })),
-      );
+      setBanners(loadedBanners);
       setRemovedBannerIds([]);
+      setSavedMark(sponsorshipSnapshot(next, loadedBanners, []));
       setLoading(false);
     }
     void load();
@@ -433,6 +459,24 @@ const CategorySponsorshipEditor = forwardRef<
   }
 
   const activeBannerCount = banners.filter((banner) => banner.active).length;
+  const sponsorshipDirty =
+    !loading && savedMark !== "" && sponsorshipSnapshot(slots, banners, removedBannerIds) !== savedMark;
+  const positionNotes = [0, 1, 2].flatMap((index) => {
+    const homeId = slots.home[index]?.businessId.trim() || "";
+    const resultsId = slots.results[index]?.businessId.trim() || "";
+    if (homeId === resultsId) return [];
+    return [
+      `Home #${index + 1} is ${businessLabel(homeId, merchants)} and category #${index + 1} is ${businessLabel(resultsId, merchants)}.`,
+    ];
+  });
+
+  useEffect(() => {
+    onDirtyChange?.(sponsorshipDirty);
+  }, [onDirtyChange, sponsorshipDirty]);
+
+  useEffect(() => {
+    return () => onDirtyChange?.(false);
+  }, [onDirtyChange]);
 
   function updateSlot(surface: Surface, index: number, patch: Partial<SlotDraft>) {
     setSlots((current) => {
@@ -455,6 +499,17 @@ const CategorySponsorshipEditor = forwardRef<
     } finally {
       setUploadingKey(null);
     }
+  }
+
+  function moveBanner(index: number, direction: -1 | 1) {
+    setBanners((current) => {
+      const target = index + direction;
+      if (target < 0 || target >= current.length) return current;
+      const next = current.slice();
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
   }
 
   function addBanner() {
@@ -600,6 +655,18 @@ const CategorySponsorshipEditor = forwardRef<
   return (
     <div className="space-y-4">
       {error ? <p className="sponsor-panel-error">{error}</p> : null}
+      {sponsorshipDirty ? (
+        <p className="sponsor-unsaved">
+          Sponsorship changes are not saved. Save changes keeps them. Cancel drops them.
+        </p>
+      ) : null}
+      {positionNotes.length > 0 ? (
+        <div className="sponsor-drift">
+          {positionNotes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </div>
+      ) : null}
       <label className="sponsor-category-toggle">
         <input
           type="checkbox"
@@ -784,26 +851,48 @@ const CategorySponsorshipEditor = forwardRef<
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-700">
                       Banner {index + 1} · {banner.active ? "Active" : "Inactive"}
+                      {index === 0 ? " · Shows first" : ""}
                     </span>
-                    <button
-                      type="button"
-                      className="text-[11px] text-rose-600"
-                      onClick={() => {
-                        if (banner.id) setRemovedBannerIds((current) => [...current, banner.id as string]);
-                        setBanners((current) => current.filter((item) => item.key !== banner.key));
-                      }}
-                    >
-                      Delete
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="sponsor-order-btn"
+                        disabled={!canManage || index === 0}
+                        onClick={() => moveBanner(index, -1)}
+                      >
+                        Up
+                      </button>
+                      <button
+                        type="button"
+                        className="sponsor-order-btn"
+                        disabled={!canManage || index === banners.length - 1}
+                        onClick={() => moveBanner(index, 1)}
+                      >
+                        Down
+                      </button>
+                      <button
+                        type="button"
+                        className="text-[11px] text-rose-600"
+                        onClick={() => {
+                          if (banner.id) setRemovedBannerIds((current) => [...current, banner.id as string]);
+                          setBanners((current) => current.filter((item) => item.key !== banner.key));
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="sponsor-banner-preview">
                     {banner.imageUrl ? (
-                      <img src={banner.imageUrl} alt="" className="h-12 w-20 rounded-md object-cover" />
+                      <img src={banner.imageUrl} alt="" />
                     ) : (
-                      <div className="flex h-12 w-20 items-center justify-center rounded-md bg-slate-100 text-[10px] text-slate-400">
-                        No image
-                      </div>
+                      <div className="sponsor-banner-empty">No image</div>
                     )}
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    This is the wide crop visitors see on the category page. Anything outside the frame is cut off.
+                  </p>
+                  <div className="flex items-center gap-3">
                     <label className="cursor-pointer rounded-md border border-dashed border-slate-300 px-3 py-2 text-[11px] text-slate-600">
                       {uploadingKey === banner.key ? "Uploading…" : banner.imageUrl ? "Replace image" : "Upload image"}
                       <input

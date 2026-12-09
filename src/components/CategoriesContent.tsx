@@ -253,6 +253,7 @@ export default function CategoriesContent({
     null,
   );
   const sponsorshipRef = useRef<SponsorshipEditorHandle>(null);
+  const [sponsorshipDirty, setSponsorshipDirty] = useState(false);
   const [occupancyVersion, setOccupancyVersion] = useState(0);
   const [sponsorshipOccupancy, setSponsorshipOccupancy] = useState<
     Map<string, { home: number; results: number; banners: number }>
@@ -599,9 +600,18 @@ export default function CategoriesContent({
           </div>
           <button
             type="button"
-            onClick={() =>
-              isEditing ? setEditingCategory(null) : setIsAddingCategory(false)
-            }
+            onClick={() => {
+              if (
+                isEditing &&
+                sponsorshipDirty &&
+                !confirm("Sponsorship changes are not saved. Close without saving?")
+              ) {
+                return;
+              }
+              setSponsorshipDirty(false);
+              if (isEditing) setEditingCategory(null);
+              else setIsAddingCategory(false);
+            }}
             className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/70 hover:text-slate-700"
             aria-label="Close"
           >
@@ -884,6 +894,7 @@ export default function CategoriesContent({
                 categories={categories}
                 merchants={merchants}
                 canManage={canManage}
+                onDirtyChange={setSponsorshipDirty}
               />
             ) : (
               <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
@@ -894,12 +905,26 @@ export default function CategoriesContent({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/40 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/40 px-5 py-3">
+          {isEditing && sponsorshipDirty ? (
+            <p className="sponsor-unsaved mr-auto">
+              Sponsorship changes are not saved. Save changes keeps them. Cancel drops them.
+            </p>
+          ) : null}
           <button
             type="button"
-            onClick={() =>
-              isEditing ? setEditingCategory(null) : setIsAddingCategory(false)
-            }
+            onClick={() => {
+              if (
+                isEditing &&
+                sponsorshipDirty &&
+                !confirm("Sponsorship changes are not saved. Close without saving?")
+              ) {
+                return;
+              }
+              setSponsorshipDirty(false);
+              if (isEditing) setEditingCategory(null);
+              else setIsAddingCategory(false);
+            }}
             className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100"
           >
             Cancel
