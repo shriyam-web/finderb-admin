@@ -879,6 +879,8 @@ export default function CategoriesContent({
               <CategorySponsorshipEditor
                 ref={sponsorshipRef}
                 categoryId={cat.id}
+                categoryName={cat.name || "this category"}
+                categories={categories}
                 merchants={merchants}
                 canManage={canManage}
               />

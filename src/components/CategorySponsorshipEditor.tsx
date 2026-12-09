@@ -9,6 +9,11 @@ import {
 } from "react";
 import { createClient } from "../../utils/supabase/client";
 import { uploadAdminImage } from "../utils/cloudinary";
+import {
+  businessBelongsToCategory,
+  splitBusinessCategories,
+  type CategoryRef,
+} from "../lib/categoryLabel";
 
 type MerchantLite = { id: string; name: string; category: string };
 type Surface = "home" | "results";
@@ -117,16 +122,147 @@ function slotError(slots: SlotDraft[], label: string) {
   });
 }
 
+function categoryLabels(value: string) {
+  const labels = splitBusinessCategories(value);
+  return labels.length ? labels.join(", ") : "no category";
+}
+
+function BusinessPicker({
+  field,
+  merchant,
+  categoryName,
+  inCategory,
+  canManage,
+  query,
+  open,
+  results,
+  more,
+  onQuery,
+  onOpen,
+  onClose,
+  onSelect,
+  onClear,
+}: {
+  field: string;
+  merchant: MerchantLite | undefined;
+  categoryName: string;
+  inCategory: (merchant: MerchantLite) => boolean;
+  canManage: boolean;
+  query: string;
+  open: boolean;
+  results: MerchantLite[];
+  more: boolean;
+  onQuery: (value: string) => void;
+  onOpen: () => void;
+  onClose: () => void;
+  onSelect: (merchant: MerchantLite) => void;
+  onClear: () => void;
+}) {
+  const mismatch = merchant ? !inCategory(merchant) : false;
+  return (
+    <div className="space-y-1.5">
+      {merchant ? (
+        <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+          <p className="text-xs font-medium text-slate-900">{merchant.name}</p>
+          <p className="truncate font-mono text-[11px] text-slate-600">{merchant.id}</p>
+        </div>
+      ) : null}
+      {mismatch && merchant ? (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-950">
+          This business belongs to {categoryLabels(merchant.category)}, a different category than {categoryName}. You can keep it, or choose a business from {categoryName}.
+        </p>
+      ) : null}
+      <label className="block text-[11px] font-medium text-slate-600" htmlFor={field}>
+        Search by name or business id
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          id={field}
+          value={query}
+          disabled={!canManage}
+          onChange={(event) => onQuery(event.target.value)}
+          onFocus={onOpen}
+          onBlur={onClose}
+          placeholder="Name or business id"
+          className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400"
+        />
+        {merchant ? (
+          <button
+            type="button"
+            className="rounded-md px-2 py-1 text-[11px] text-rose-700 hover:bg-rose-50"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onClear}
+          >
+            Clear
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <div className="max-h-52 overflow-y-auto rounded-md border border-slate-200 bg-white">
+          {results.length === 0 ? (
+            <p className="px-2.5 py-2 text-xs text-slate-600">
+              {query.trim()
+                ? "No business matches that name or id."
+                : `No businesses are in ${categoryName} yet. Type a name or id to search every business.`}
+            </p>
+          ) : (
+            results.map((item) => {
+              const sameCategory = inCategory(item);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="block w-full border-b border-slate-100 px-2.5 py-2 text-left last:border-0 hover:bg-slate-50"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => onSelect(item)}
+                >
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium text-slate-900">{item.name}</span>
+                      <span className="block truncate font-mono text-[10px] text-slate-500">{item.id}</span>
+                      <span className="block truncate text-[11px] text-slate-600">{categoryLabels(item.category)}</span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                        sameCategory ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-950"
+                      }`}
+                    >
+                      {sameCategory ? "This category" : "Different category"}
+                    </span>
+                  </span>
+                </button>
+              );
+            })
+          )}
+          {more ? (
+            <p className="px-2.5 py-1.5 text-[11px] text-slate-500">Keep typing to narrow the list.</p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 const CategorySponsorshipEditor = forwardRef<
   SponsorshipEditorHandle,
-  { categoryId: string; merchants: MerchantLite[]; canManage: boolean }
->(function CategorySponsorshipEditor({ categoryId, merchants, canManage }, ref) {
+  {
+    categoryId: string;
+    categoryName: string;
+    categories: CategoryRef[];
+    merchants: MerchantLite[];
+    canManage: boolean;
+  }
+>(function CategorySponsorshipEditor(
+  { categoryId, categoryName, categories, merchants, canManage },
+  ref,
+) {
   const [slots, setSlots] = useState(emptySlots);
   const [banners, setBanners] = useState<BannerDraft[]>([]);
   const [removedBannerIds, setRemovedBannerIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState<Record<string, string>>({});
+  const [openField, setOpenField] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -201,10 +337,33 @@ const CategorySponsorshipEditor = forwardRef<
     };
   }, [categoryId]);
 
-  const merchantName = useMemo(() => {
-    const names = new Map(merchants.map((merchant) => [merchant.id, merchant.name]));
-    return (id: string) => names.get(id) || "";
-  }, [merchants]);
+  const categoryRef = useMemo<CategoryRef>(() => {
+    return (
+      categories.find((item) => item.id === categoryId) || {
+        id: categoryId,
+        name: categoryName,
+      }
+    );
+  }, [categories, categoryId, categoryName]);
+
+  const inCategory = (merchant: MerchantLite) =>
+    businessBelongsToCategory(merchant.category, categoryRef, categories);
+
+  function merchantResults(term: string) {
+    const q = term.trim().toLowerCase();
+    const pool = q
+      ? merchants.filter(
+          (merchant) =>
+            merchant.name.toLowerCase().includes(q) || merchant.id.toLowerCase().includes(q),
+        )
+      : merchants.filter((merchant) => inCategory(merchant));
+    const sorted = [...pool].sort((a, b) => {
+      const rank = Number(inCategory(b)) - Number(inCategory(a));
+      if (rank !== 0) return rank;
+      return a.name.localeCompare(b.name);
+    });
+    return { rows: sorted.slice(0, 8), more: sorted.length > 8 };
+  }
 
   const activeBannerCount = banners.filter((banner) => banner.active).length;
 
@@ -214,17 +373,6 @@ const CategorySponsorshipEditor = forwardRef<
       next[surface][index] = { ...next[surface][index], ...patch };
       return next;
     });
-  }
-
-  function filteredMerchants(term: string) {
-    const q = term.trim().toLowerCase();
-    if (!q) return [];
-    return merchants
-      .filter(
-        (merchant) =>
-          merchant.name.toLowerCase().includes(q) || merchant.id.toLowerCase().includes(q),
-      )
-      .slice(0, 6);
   }
 
   async function uploadBanner(file: File, key: string) {
@@ -389,7 +537,7 @@ const CategorySponsorshipEditor = forwardRef<
               const field = `${surface.id}-${index}`;
               const occupied = Boolean(slot.businessId);
               const merchant = merchants.find((item) => item.id === slot.businessId);
-              const term = search[field];
+              const results = merchantResults(search[field] || "");
               return (
                 <div key={field} className="space-y-2 p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -406,60 +554,42 @@ const CategorySponsorshipEditor = forwardRef<
                       Active
                     </label>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      value={term !== undefined ? term : merchant?.name || ""}
-                      disabled={!canManage}
-                      onChange={(event) => setSearch((current) => ({ ...current, [field]: event.target.value }))}
-                      onFocus={() =>
-                        setSearch((current) => ({
-                          ...current,
-                          [field]: current[field] ?? merchant?.name ?? "",
-                        }))
-                      }
-                      placeholder="Search business"
-                      className="flex-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
-                    />
-                    {occupied ? (
-                      <button
-                        type="button"
-                        className="rounded-md px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50"
-                        onClick={() => {
-                          updateSlot(surface.id, index, { businessId: "", active: true, allowDuplicate: false, expiresAt: "" });
-                          setSearch((current) => ({ ...current, [field]: "" }));
-                        }}
-                      >
-                        Clear
-                      </button>
-                    ) : null}
-                  </div>
-                  {term ? (
-                    <div className="max-h-36 overflow-y-auto rounded-md border border-slate-200 bg-white">
-                      {filteredMerchants(term).map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="block w-full border-b border-slate-50 px-2.5 py-2 text-left text-xs last:border-0 hover:bg-slate-50"
-                          onClick={() => {
-                            updateSlot(surface.id, index, { businessId: item.id });
-                            setSearch((current) => {
-                              const next = { ...current };
-                              delete next[field];
-                              return next;
-                            });
-                          }}
-                        >
-                          <span className="block font-medium text-slate-900">{item.name}</span>
-                          <span className="block truncate text-[11px] text-slate-400">{item.category}</span>
-                        </button>
-                      ))}
-                      {filteredMerchants(term).length === 0 ? (
-                        <p className="px-2.5 py-2 text-xs text-slate-400">No businesses found</p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {merchant && term === undefined ? (
-                    <p className="text-[11px] text-emerald-700">Linked: {merchantName(slot.businessId)}</p>
+                  <BusinessPicker
+                    field={field}
+                    merchant={merchant}
+                    categoryName={categoryName}
+                    inCategory={inCategory}
+                    canManage={canManage}
+                    query={search[field] || ""}
+                    open={openField === field}
+                    results={results.rows}
+                    more={results.more}
+                    onQuery={(value) => {
+                      setSearch((current) => ({ ...current, [field]: value }));
+                      setOpenField(field);
+                    }}
+                    onOpen={() => setOpenField(field)}
+                    onClose={() => setOpenField((current) => (current === field ? null : current))}
+                    onSelect={(item) => {
+                      updateSlot(surface.id, index, { businessId: item.id });
+                      setSearch((current) => ({ ...current, [field]: "" }));
+                      setOpenField(null);
+                    }}
+                    onClear={() => {
+                      updateSlot(surface.id, index, {
+                        businessId: "",
+                        active: true,
+                        allowDuplicate: false,
+                        expiresAt: "",
+                      });
+                      setSearch((current) => ({ ...current, [field]: "" }));
+                      setOpenField(null);
+                    }}
+                  />
+                  {occupied && !merchant ? (
+                    <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-950">
+                      Saved business {slot.businessId} is not in the current business list. You can keep it or clear it.
+                    </p>
                   ) : null}
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="text-[11px] text-slate-500">
@@ -519,7 +649,7 @@ const CategorySponsorshipEditor = forwardRef<
             {banners.map((banner, index) => {
               const field = `banner-${banner.key}`;
               const merchant = merchants.find((item) => item.id === banner.businessId);
-              const term = search[field];
+              const results = merchantResults(search[field] || "");
               return (
                 <div key={banner.key} className="space-y-2 rounded-lg border border-slate-200 p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -580,45 +710,47 @@ const CategorySponsorshipEditor = forwardRef<
                       Active
                     </label>
                   </div>
-                  <input
-                    value={term !== undefined ? term : merchant?.name || ""}
-                    disabled={!canManage}
-                    placeholder="Business this banner opens"
-                    onChange={(event) => setSearch((current) => ({ ...current, [field]: event.target.value }))}
-                    onFocus={() =>
-                      setSearch((current) => ({ ...current, [field]: current[field] ?? merchant?.name ?? "" }))
-                    }
-                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+                  <BusinessPicker
+                    field={field}
+                    merchant={merchant}
+                    categoryName={categoryName}
+                    inCategory={inCategory}
+                    canManage={canManage}
+                    query={search[field] || ""}
+                    open={openField === field}
+                    results={results.rows}
+                    more={results.more}
+                    onQuery={(value) => {
+                      setSearch((current) => ({ ...current, [field]: value }));
+                      setOpenField(field);
+                    }}
+                    onOpen={() => setOpenField(field)}
+                    onClose={() => setOpenField((current) => (current === field ? null : current))}
+                    onSelect={(item) => {
+                      setBanners((current) =>
+                        current.map((itemBanner) =>
+                          itemBanner.key === banner.key ? { ...itemBanner, businessId: item.id } : itemBanner,
+                        ),
+                      );
+                      setSearch((current) => ({ ...current, [field]: "" }));
+                      setOpenField(null);
+                    }}
+                    onClear={() => {
+                      setBanners((current) =>
+                        current.map((itemBanner) =>
+                          itemBanner.key === banner.key ? { ...itemBanner, businessId: "" } : itemBanner,
+                        ),
+                      );
+                      setSearch((current) => ({ ...current, [field]: "" }));
+                      setOpenField(null);
+                    }}
                   />
-                  {term ? (
-                    <div className="max-h-36 overflow-y-auto rounded-md border border-slate-200 bg-white">
-                      {filteredMerchants(term).map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="block w-full px-2.5 py-2 text-left text-xs hover:bg-slate-50"
-                          onClick={() => {
-                            setBanners((current) =>
-                              current.map((itemBanner) =>
-                                itemBanner.key === banner.key ? { ...itemBanner, businessId: item.id } : itemBanner,
-                              ),
-                            );
-                            setSearch((current) => {
-                              const next = { ...current };
-                              delete next[field];
-                              return next;
-                            });
-                          }}
-                        >
-                          {item.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
                   {!banner.businessId ? (
-                    <p className="text-[11px] text-amber-700">Choose a business before saving.</p>
-                  ) : merchant ? (
-                    <p className="text-[11px] text-emerald-700">Opens {merchant.name}</p>
+                    <p className="text-[11px] font-medium text-amber-800">Choose a business before saving.</p>
+                  ) : !merchant ? (
+                    <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-950">
+                      Saved business {banner.businessId} is not in the current business list. You can keep it or clear it.
+                    </p>
                   ) : null}
                 </div>
               );

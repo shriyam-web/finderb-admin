@@ -172,14 +172,22 @@ function merchantMatchesSingleLabel(
  * Live partner count for a category card.
  * Merchants may map to multiple category labels (joined with BUSINESS_CATEGORY_SEP).
  */
+export function businessBelongsToCategory(
+  businessCategory: string | null | undefined,
+  cat: CategoryRef,
+  allCategories: CategoryRef[],
+): boolean {
+  return splitBusinessCategories(businessCategory).some((entry) =>
+    merchantMatchesSingleLabel(entry, cat, allCategories),
+  );
+}
+
 export function countPartnersForCategory(
   merchants: { category: string }[],
   cat: CategoryRef,
   allCategories: CategoryRef[],
 ): number {
   return merchants.filter((m) =>
-    splitBusinessCategories(m.category).some((entry) =>
-      merchantMatchesSingleLabel(entry, cat, allCategories),
-    ),
+    businessBelongsToCategory(m.category, cat, allCategories),
   ).length;
 }
