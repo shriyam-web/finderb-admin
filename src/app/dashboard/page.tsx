@@ -3829,7 +3829,7 @@ export default function Dashboard() {
                   )}
                   {!sidebarCollapsed && (
                     <span
-                      className={`truncate text-left leading-snug ${
+                      className={`whitespace-normal text-left leading-snug ${
                         shineLabel
                           ? `admin-nav-shimmer-text${isActive ? " admin-nav-shimmer-text-active" : ""}`
                           : ""
