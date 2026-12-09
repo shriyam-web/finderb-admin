@@ -5148,3 +5148,423 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
     text-align: left;
   }
 }
+
+.tab-access-modal {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 56rem;
+  max-height: 92dvh;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1rem 1rem 0 0;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+}
+
+@media (min-width: 640px) {
+  .tab-access-modal {
+    border-radius: 1rem;
+  }
+}
+
+.tab-access-head,
+.tab-access-foot {
+  padding: 1rem 1.25rem;
+  border-color: #e2e8f0;
+}
+
+.tab-access-head {
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tab-access-title-row,
+.tab-access-toolbar,
+.tab-access-foot,
+.tab-access-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.tab-access-title-row {
+  justify-content: space-between;
+}
+
+.tab-access-kicker {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c2410c;
+}
+
+.tab-access-modal h3 {
+  margin: 0.15rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.tab-access-email,
+.tab-access-help {
+  margin: 0.35rem 0 0;
+  color: #334155;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.tab-access-email {
+  word-break: break-all;
+}
+
+.tab-access-toolbar {
+  align-items: center;
+  margin-top: 0.85rem;
+}
+
+.tab-access-count,
+.tab-access-bulk button,
+.tab-access-choice,
+.tab-access-secondary,
+.tab-access-primary,
+.tab-access-report-pills li {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tab-access-count {
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+}
+
+.tab-access-count.is-edit {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+.tab-access-count.is-read {
+  background: #1e293b;
+  color: #ffffff;
+}
+
+.tab-access-count.is-hidden {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.tab-access-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.tab-access-bulk button,
+.tab-access-secondary,
+.tab-access-primary {
+  border-radius: 0.55rem;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+}
+
+.tab-access-bulk button,
+.tab-access-secondary {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.tab-access-bulk button:hover,
+.tab-access-secondary:hover {
+  background: #f8fafc;
+}
+
+.tab-access-primary {
+  border: 1px solid #c2410c;
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.tab-access-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tab-access-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1.15rem;
+}
+
+.tab-access-group {
+  margin: 0 0 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.tab-access-body section + section {
+  margin-top: 1.1rem;
+}
+
+.tab-access-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .tab-access-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.tab-access-row {
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.8rem;
+  background: #ffffff;
+  padding: 0.65rem 0.75rem;
+}
+
+.tab-access-row.is-read {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.tab-access-row.is-edit {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.tab-access-name {
+  min-width: 0;
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.tab-access-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.15rem;
+  border-radius: 0.65rem;
+  background: #e2e8f0;
+  padding: 0.15rem;
+}
+
+.tab-access-choice {
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #334155;
+  padding: 0.32rem 0.6rem;
+  cursor: pointer;
+}
+
+.tab-access-choice.is-on.is-none {
+  background: #334155;
+  color: #ffffff;
+}
+
+.tab-access-choice.is-on.is-read {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.tab-access-choice.is-on.is-edit {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+.tab-access-foot {
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #e2e8f0;
+}
+
+.tab-access-foot-actions {
+  display: flex;
+  gap: 0.45rem;
+  margin-left: auto;
+}
+
+.tab-access-report {
+  margin: 0 1.25rem 0.85rem;
+  max-height: 11rem;
+  overflow-y: auto;
+  border-radius: 0.8rem;
+  border: 1px solid transparent;
+  padding: 0.8rem 0.9rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.tab-access-report p {
+  margin: 0.35rem 0 0;
+}
+
+.tab-access-report-title {
+  margin: 0 !important;
+  font-weight: 800;
+}
+
+.tab-access-report.is-ok {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+.tab-access-report.is-warn {
+  border-color: #fcd34d;
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.tab-access-report.is-bad {
+  border-color: #fda4af;
+  background: #fff1f2;
+  color: #881337;
+}
+
+.tab-access-report-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tab-access-report-pills li {
+  border-radius: 999px;
+  background: #ffffff;
+  color: #14532d;
+  padding: 0.18rem 0.5rem;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-modal {
+  background: #111827;
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+}
+
+html[data-admin-theme="controller"] .tab-access-modal {
+  background: #1c1917;
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+html[data-admin-theme="silver"] .tab-access-modal {
+  background: #16181d;
+  border-color: rgba(203, 213, 225, 0.22);
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-head,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-foot {
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-modal h3,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-name,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-bulk button,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-secondary {
+  color: #f8fafc;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-email,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-help,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-group {
+  color: #cbd5e1;
+}
+
+html[data-admin-theme="controller"] .tab-access-kicker,
+html[data-admin-theme="controller"] .tab-access-group {
+  color: #fcd34d;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-count.is-hidden {
+  background: #334155;
+  color: #f8fafc;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-bulk button,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-secondary {
+  background: transparent;
+  border-color: rgba(248, 250, 252, 0.28);
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-bulk button:hover,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-secondary:hover {
+  background: rgba(248, 250, 252, 0.08);
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-row {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+html[data-admin-theme="controller"] .tab-access-row {
+  background: #292524;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-admin-theme="silver"] .tab-access-row {
+  background: #1e2229;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-row.is-read {
+  border-color: #94a3b8;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-row.is-edit {
+  border-color: #fb923c;
+  background: rgba(194, 65, 12, 0.22);
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-switch {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+html[data-admin-theme="controller"] .tab-access-switch {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-choice {
+  color: #e2e8f0;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-choice.is-on {
+  color: #ffffff;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-report.is-ok {
+  background: #052e16;
+  border-color: #166534;
+  color: #dcfce7;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-report.is-warn {
+  background: #451a03;
+  border-color: #b45309;
+  color: #fef3c7;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-report.is-bad {
+  background: #4c0519;
+  border-color: #be123c;
+  color: #ffe4e6;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .tab-access-report-pills li {
+  background: rgba(255, 255, 255, 0.1);
+  color: #dcfce7;
+}

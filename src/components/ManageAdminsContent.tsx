@@ -160,27 +160,25 @@ function formatJoined(iso: string) {
 function AccessReport({ report }: { report: TabAccessCheck }) {
   if (report.developerSeesEverything) {
     return (
-      <div className="mx-5 mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-        <p className="font-semibold">Not a match</p>
-        <p className="mt-1">
-          This is a developer account. They can open every tab, so this assignment list does not limit what they see.
-        </p>
+      <div className="tab-access-report is-warn">
+        <p className="tab-access-report-title">Not a match</p>
+        <p>This account can open every tab, so this assignment list does not limit what they see.</p>
       </div>
     );
   }
   if (report.ok) {
     return (
-      <div className="mx-5 mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
-        <p className="font-semibold">100% match</p>
-        <p className="mt-1">
+      <div className="tab-access-report is-ok">
+        <p className="tab-access-report-title">100% match</p>
+        <p>
           {report.assigned.length === 0
             ? "They will not see any tabs. That matches this empty assignment."
             : `They will see exactly the ${report.assigned.length} tab${report.assigned.length === 1 ? "" : "s"} you assigned, with the same Read or Edit right.`}
         </p>
         {report.visible.length > 0 ? (
-          <ul className="mt-2 flex flex-wrap gap-1.5">
+          <ul className="tab-access-report-pills">
             {report.visible.map((item) => (
-              <li key={item.tab} className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-900">
+              <li key={item.tab}>
                 {tabAccessLabel(item.tab)} · {item.mode === "edit" ? "Edit" : "Read"}
               </li>
             ))}
@@ -190,16 +188,16 @@ function AccessReport({ report }: { report: TabAccessCheck }) {
     );
   }
   return (
-    <div className="mx-5 mb-3 max-h-44 overflow-y-auto rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-950">
-      <p className="font-semibold">Not a match</p>
+    <div className="tab-access-report is-bad">
+      <p className="tab-access-report-title">Not a match</p>
       {report.assignedButHidden.length > 0 ? (
-        <p className="mt-2">Assigned, but they cannot open: {report.assignedButHidden.map(tabAccessLabel).join(", ")}.</p>
+        <p>Assigned, but they cannot open: {report.assignedButHidden.map(tabAccessLabel).join(", ")}.</p>
       ) : null}
       {report.visibleButNotAssigned.length > 0 ? (
-        <p className="mt-2">They can open, but you did not assign: {report.visibleButNotAssigned.map(tabAccessLabel).join(", ")}.</p>
+        <p>They can open, but you did not assign: {report.visibleButNotAssigned.map(tabAccessLabel).join(", ")}.</p>
       ) : null}
       {report.modeMismatch.length > 0 ? (
-        <p className="mt-2">
+        <p>
           Right does not match: {report.modeMismatch.map((item) => `${tabAccessLabel(item.tab)} is set to ${item.assigned}, they would have ${item.actual}`).join("; ")}.
         </p>
       ) : null}
@@ -1232,29 +1230,26 @@ export default function ManageAdminsContent({
             aria-label="Close"
             onClick={() => setPermissionsAdmin(null)}
           />
-          <div className="admin-card relative flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="tab-access-modal" role="dialog" aria-modal="true" aria-labelledby="tab-access-title">
+            <div className="tab-access-head">
+              <div className="tab-access-title-row">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-orange-700">Permissions</p>
-                  <h3 className="mt-1 text-lg font-semibold text-slate-900">Tab access</h3>
-                  <p className="mt-1 break-all text-sm text-slate-600">{permissionsAdmin.email}</p>
+                  <p className="tab-access-kicker">Permissions</p>
+                  <h3 id="tab-access-title">Tab access</h3>
+                  <p className="tab-access-email">{permissionsAdmin.email}</p>
                 </div>
                 <span className={roleBadgeClass(permissionsAdmin.role)}>{roleLabel(permissionsAdmin.role)}</span>
               </div>
-              <p className="mt-3 max-w-2xl text-xs leading-5 text-slate-500">
+              <p className="tab-access-help">
                 Read lets them open the tab. Edit lets them change what is inside it. None keeps that tab hidden.
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white">{editCount} edit</span>
-                <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-white">{readCount} read</span>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                  {ASSIGNABLE_ADMIN_TABS.length - grantedCount} hidden
-                </span>
-                <div className="ml-auto flex flex-wrap gap-2">
+              <div className="tab-access-toolbar">
+                <span className="tab-access-count is-edit">{editCount} edit</span>
+                <span className="tab-access-count is-read">{readCount} read</span>
+                <span className="tab-access-count is-hidden">{ASSIGNABLE_ADMIN_TABS.length - grantedCount} hidden</span>
+                <div className="tab-access-bulk">
                   <button
                     type="button"
-                    className="admin-btn-secondary !px-2.5 !py-1 text-[11px]"
                     onClick={() => {
                       setAccessReport(null);
                       setDraftModes(Object.fromEntries(ASSIGNABLE_ADMIN_TABS.map((tab) => [tab, "edit"])));
@@ -1264,7 +1259,6 @@ export default function ManageAdminsContent({
                   </button>
                   <button
                     type="button"
-                    className="admin-btn-secondary !px-2.5 !py-1 text-[11px]"
                     onClick={() => {
                       setAccessReport(null);
                       setDraftModes(Object.fromEntries(ASSIGNABLE_ADMIN_TABS.map((tab) => [tab, "read"])));
@@ -1274,7 +1268,6 @@ export default function ManageAdminsContent({
                   </button>
                   <button
                     type="button"
-                    className="admin-btn-secondary !px-2.5 !py-1 text-[11px]"
                     onClick={() => {
                       setAccessReport(null);
                       setDraftModes({});
@@ -1285,26 +1278,17 @@ export default function ManageAdminsContent({
                 </div>
               </div>
             </div>
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+            <div className="tab-access-body">
               {TAB_ACCESS_GROUPS.map((group) => (
                 <section key={group.label}>
-                  <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{group.label}</h4>
-                  <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                  <h4 className="tab-access-group">{group.label}</h4>
+                  <div className="tab-access-grid">
                     {group.tabs.map((tab) => {
                       const mode = draftModes[tab] ?? "none";
                       return (
-                        <div
-                          key={tab}
-                          className={`flex flex-col gap-2 rounded-xl border px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
-                            mode === "edit"
-                              ? "border-teal-200 bg-teal-50"
-                              : mode === "read"
-                                ? "border-slate-300 bg-slate-50"
-                                : "border-slate-200 bg-white"
-                          }`}
-                        >
-                          <span className="text-sm font-medium text-slate-800">{tabAccessLabel(tab)}</span>
-                          <div className="inline-flex shrink-0 rounded-lg bg-slate-200/70 p-0.5">
+                        <div key={tab} className={`tab-access-row is-${mode}`}>
+                          <span className="tab-access-name">{tabAccessLabel(tab)}</span>
+                          <div className="tab-access-switch" role="group" aria-label={tabAccessLabel(tab)}>
                             {(
                               [
                                 ["none", "None"],
@@ -1315,16 +1299,9 @@ export default function ManageAdminsContent({
                               <button
                                 key={value}
                                 type="button"
+                                aria-pressed={mode === value}
                                 onClick={() => setDraftTabMode(tab, value)}
-                                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                                  mode === value
-                                    ? value === "edit"
-                                      ? "bg-teal-700 text-white"
-                                      : value === "read"
-                                        ? "bg-slate-800 text-white"
-                                        : "bg-white text-slate-700"
-                                    : "text-slate-500 hover:text-slate-800"
-                                }`}
+                                className={`tab-access-choice is-${value}${mode === value ? " is-on" : ""}`}
                               >
                                 {label}
                               </button>
@@ -1338,10 +1315,10 @@ export default function ManageAdminsContent({
               ))}
             </div>
             {accessReport ? <AccessReport report={accessReport} /> : null}
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3">
+            <div className="tab-access-foot">
               <button
                 type="button"
-                className="admin-btn-secondary"
+                className="tab-access-secondary"
                 onClick={() =>
                   setAccessReport(
                     checkAssignedTabAccess({
@@ -1354,11 +1331,11 @@ export default function ManageAdminsContent({
               >
                 Check access
               </button>
-              <div className="ml-auto flex gap-2">
-                <button type="button" onClick={() => setPermissionsAdmin(null)} className="admin-btn-secondary">
+              <div className="tab-access-foot-actions">
+                <button type="button" onClick={() => setPermissionsAdmin(null)} className="tab-access-secondary">
                   Cancel
                 </button>
-                <button type="button" disabled={savingTabs} onClick={handleSaveTabs} className="admin-btn-primary">
+                <button type="button" disabled={savingTabs} onClick={handleSaveTabs} className="tab-access-primary">
                   {savingTabs ? "Saving…" : "Save"}
                 </button>
               </div>
