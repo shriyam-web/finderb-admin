@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -52,6 +53,89 @@ type AdminSession = {
   email: string;
   role: string;
 };
+
+type OpenAdminSession = {
+  id: string;
+  admin_id: string;
+  login_time?: string | null;
+  last_seen_at?: string | null;
+};
+
+const OPEN_SESSION_MS = 30 * 60 * 1000;
+
+function currentAdminToken() {
+  try {
+    const raw = window.localStorage.getItem("admin_session");
+    if (!raw) return "";
+    return String((JSON.parse(raw) as { token?: string }).token || "");
+  } catch {
+    return "";
+  }
+}
+
+function sessionSeenAt(row: OpenAdminSession) {
+  const stamp = Date.parse(String(row.last_seen_at || row.login_time || ""));
+  return Number.isFinite(stamp) ? stamp : 0;
+}
+
+function sessionSeenLabel(row: OpenAdminSession) {
+  const stamp = sessionSeenAt(row);
+  if (!stamp) return "";
+  return new Date(stamp).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function SessionControls({
+  open,
+  seenLabel,
+  busy,
+  onEnd,
+  onLock,
+}: {
+  open: boolean;
+  seenLabel: string;
+  busy: boolean;
+  onEnd: () => void;
+  onLock: () => void;
+}) {
+  return (
+    <div className="space-y-1.5 min-w-[148px]">
+      <p className={`text-xs font-medium ${open ? "text-emerald-700" : "text-slate-500"}`}>
+        <span
+          className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full ${
+            open ? "bg-emerald-500" : "bg-slate-300"
+          }`}
+        />
+        {open ? "Session open" : "No open session"}
+      </p>
+      {open && seenLabel ? (
+        <p className="text-[11px] text-slate-400">Seen {seenLabel}</p>
+      ) : null}
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onEnd}
+          className="admin-btn-secondary !px-2 !py-1 !text-[11px] disabled:opacity-40"
+        >
+          End session
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onLock}
+          className="admin-btn-secondary !px-2 !py-1 !text-[11px] disabled:opacity-40"
+        >
+          Lock panel
+        </button>
+      </div>
+    </div>
+  );
+}
 
 type TabListFilter = "all" | "edit" | "read" | "none";
 
@@ -226,6 +310,8 @@ export default function ManageAdminsContent({
   const [lockDraft, setLockDraft] = useState<LockModalCopy>(DEFAULT_LOCK_MODAL_COPY);
   const [lockSaving, setLockSaving] = useState(false);
   const [lockSectionOpen, setLockSectionOpen] = useState(false);
+  const [openSessions, setOpenSessions] = useState<OpenAdminSession[]>([]);
+  const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
 
   const flash = (message: string) => {
     setToast(message);
@@ -594,7 +680,94 @@ export default function ManageAdminsContent({
   const allowedEditRows = allowedTabRows.filter((tab) => tabMode(tab) === "edit");
   const allowedReadRows = allowedTabRows.filter((tab) => tabMode(tab) === "read");
 
-  const colSpan = canManage ? 8 : 4;
+  const loadOpenSessions = useCallback(async () => {
+    if (!canManage) {
+      setOpenSessions([]);
+      return;
+    }
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("admin_login_logs")
+      .select("id, admin_id, login_time, last_seen_at")
+      .is("logout_at", null)
+      .order("login_time", { ascending: false })
+      .limit(300);
+    if (error) return;
+    const cutoff = Date.now() - OPEN_SESSION_MS;
+    setOpenSessions(
+      ((data || []) as OpenAdminSession[]).filter((row) => sessionSeenAt(row) >= cutoff),
+    );
+  }, [canManage]);
+
+  useEffect(() => {
+    void loadOpenSessions();
+    if (!canManage) return;
+    const timer = window.setInterval(() => void loadOpenSessions(), 20000);
+    return () => window.clearInterval(timer);
+  }, [canManage, loadOpenSessions]);
+
+  const openSessionByAdmin = useMemo(() => {
+    const map = new Map<string, OpenAdminSession>();
+    for (const row of openSessions) {
+      const current = map.get(row.admin_id);
+      if (!current || sessionSeenAt(row) > sessionSeenAt(current)) map.set(row.admin_id, row);
+    }
+    return map;
+  }, [openSessions]);
+
+  const handleRemoteSession = async (admin: AdminProfile, action: "end" | "lock") => {
+    const self = admin.email.toLowerCase() === adminSession?.email?.toLowerCase();
+    const prompt =
+      action === "end"
+        ? `End the session for ${admin.email}? They will have to sign in again.${
+            self ? " This signs you out of this browser too." : ""
+          }`
+        : `Lock the panel for ${admin.email}? The account stays signed in, and the PIN is required to continue.`;
+    if (!window.confirm(prompt)) return;
+    const token = currentAdminToken();
+    if (!token) {
+      flash("Your admin session is missing. Sign in again.");
+      return;
+    }
+    setSessionBusyId(admin.id);
+    try {
+      const response = await fetch("/api/admin/manage-session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-session": token,
+        },
+        body: JSON.stringify({ action, adminId: admin.id }),
+      });
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        flash(body?.error || "Could not update that session.");
+        return;
+      }
+      void logAdminAudit({
+        actor: adminSession,
+        action: "update",
+        resourceType: action === "end" ? "admin_session" : "admin_panel_lock",
+        resourceId: admin.id,
+        summary:
+          action === "end"
+            ? `Ended the session for ${admin.email}`
+            : `Locked the panel for ${admin.email}`,
+      });
+      flash(
+        action === "end"
+          ? `Session ended for ${admin.email}.`
+          : `Panel locked for ${admin.email}.`,
+      );
+      await loadOpenSessions();
+    } catch {
+      flash("Could not reach the session service.");
+    } finally {
+      setSessionBusyId(null);
+    }
+  };
+
+  const colSpan = canManage ? 9 : 4;
 
   return (
     <div className="space-y-4">
@@ -648,6 +821,11 @@ export default function ManageAdminsContent({
         <span className="admin-metric-chip">
           Login locked <strong>{stats.loginLocked}</strong>
         </span>
+        {canManage && (
+          <span className="admin-metric-chip">
+            Open sessions <strong>{openSessionByAdmin.size}</strong>
+          </span>
+        )}
       </div>
 
       {showCreate && canManage && (
@@ -781,6 +959,7 @@ export default function ManageAdminsContent({
                 {canManage && <th>Access</th>}
                 {canManage && <th>Login</th>}
                 <th>Status</th>
+                {canManage && <th>Session</th>}
                 <th>Joined</th>
                 <th className="text-right">Actions</th>
               </tr>
@@ -953,6 +1132,21 @@ export default function ManageAdminsContent({
                         )}
                       </div>
                     </td>
+                    {canManage && (
+                      <td>
+                        <SessionControls
+                          open={openSessionByAdmin.has(admin.id)}
+                          seenLabel={
+                            openSessionByAdmin.get(admin.id)
+                              ? sessionSeenLabel(openSessionByAdmin.get(admin.id)!)
+                              : ""
+                          }
+                          busy={sessionBusyId === admin.id}
+                          onEnd={() => void handleRemoteSession(admin, "end")}
+                          onLock={() => void handleRemoteSession(admin, "lock")}
+                        />
+                      </td>
+                    )}
                     <td>
                       <span className="text-sm text-slate-600 tabular-nums whitespace-nowrap">
                         {formatJoined(admin.created_at)}
@@ -1057,6 +1251,20 @@ export default function ManageAdminsContent({
                     {visiblePasswords[admin.id] ? "Hide" : "Show"}
                   </button>
                 </div>
+              )}
+
+              {canManage && (
+                <SessionControls
+                  open={openSessionByAdmin.has(admin.id)}
+                  seenLabel={
+                    openSessionByAdmin.get(admin.id)
+                      ? sessionSeenLabel(openSessionByAdmin.get(admin.id)!)
+                      : ""
+                  }
+                  busy={sessionBusyId === admin.id}
+                  onEnd={() => void handleRemoteSession(admin, "end")}
+                  onLock={() => void handleRemoteSession(admin, "lock")}
+                />
               )}
 
               <div className="flex flex-wrap gap-1.5">

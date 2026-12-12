@@ -22,7 +22,15 @@ import {
   Wallet,
   Zap,
 } from "lucide-react";
-import { formatActivityDate, formatActivityTime, formatSessionLength } from "../lib/formatDateTime";
+import { formatActivityDate, formatActivityTime, formatSessionLength, parseFinderbTimestamp } from "../lib/formatDateTime";
+import {
+  createdInRange,
+  dashboardRangeBounds,
+  istTodayIso,
+  rangeBuckets,
+  type DashboardRangePreset,
+} from "../lib/dashboardDateRange";
+import { readOnboardSource } from "../lib/onboardSource";
 import type { DashboardStats } from "../lib/dashboardStats";
 import type { MerchantRequest } from "../lib/merchantRequest";
 import AdminBarChart from "./AdminBarChart";
@@ -71,8 +79,6 @@ function ActivityFace({ activity }: { activity: ActivityItem }) {
     </div>
   );
 }
-
-type ChartDay = { label: string; users: number; merchants: number };
 
 type LoginLog = {
   id: string;
@@ -221,13 +227,75 @@ export function attentionCountsFor(
   }));
 }
 
+const RANGE_OPTIONS: { id: DashboardRangePreset; label: string }[] = [
+  { id: "this-week", label: "This week" },
+  { id: "last-week", label: "Last week" },
+  { id: "this-month", label: "This month" },
+  { id: "last-month", label: "Last month" },
+  { id: "custom", label: "Custom dates" },
+];
+
+function DashboardRangeControl({
+  preset,
+  from,
+  to,
+  onPreset,
+  onFrom,
+  onTo,
+}: {
+  preset: DashboardRangePreset;
+  from: string;
+  to: string;
+  onPreset: (preset: DashboardRangePreset) => void;
+  onFrom: (value: string) => void;
+  onTo: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        className="admin-input !w-auto !py-1.5 text-xs"
+        value={preset}
+        onChange={(event) => onPreset(event.target.value as DashboardRangePreset)}
+        aria-label="Date range"
+      >
+        {RANGE_OPTIONS.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {preset === "custom" ? (
+        <>
+          <input
+            type="date"
+            className="admin-input !w-auto !py-1.5 text-xs"
+            value={from}
+            max={to}
+            onChange={(event) => onFrom(event.target.value)}
+            aria-label="From date"
+          />
+          <input
+            type="date"
+            className="admin-input !w-auto !py-1.5 text-xs"
+            value={to}
+            min={from}
+            onChange={(event) => onTo(event.target.value)}
+            aria-label="To date"
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export default function DashboardContent({
   setActiveTab,
   merchantRequests,
   handleApprove,
   handleReject,
   onSnooze,
-  chartData,
+  signupUsers,
+  signupBusinesses,
   recentActivities,
   stats,
   sessionStartedAt,
@@ -255,7 +323,8 @@ export default function DashboardContent({
   handleApprove: (req: MerchantRequest) => void | Promise<void>;
   handleReject: (req: MerchantRequest) => void | Promise<void>;
   onSnooze: (req: MerchantRequest) => void;
-  chartData: ChartDay[];
+  signupUsers: { createdAt?: string | null }[];
+  signupBusinesses: { createdAt?: string | null; onboardSource?: unknown; onboard_source?: unknown }[];
   recentActivities: ActivityItem[];
   stats: DashboardStats;
   sessionStartedAt: string | null;
@@ -304,13 +373,71 @@ export default function DashboardContent({
     "all" | "user" | "merchant" | "lead"
   >("all");
 
-  const chartPeak = chartData.reduce(
-    (best, d) =>
-      d.users + d.merchants > best.total
-        ? { label: d.label, total: d.users + d.merchants }
-        : best,
-    { label: "—", total: 0 },
+  const todayIso = istTodayIso();
+  const [joinedPreset, setJoinedPreset] = useState<DashboardRangePreset>("this-week");
+  const [joinedFrom, setJoinedFrom] = useState(todayIso);
+  const [joinedTo, setJoinedTo] = useState(todayIso);
+  const [signupPreset, setSignupPreset] = useState<DashboardRangePreset>("this-week");
+  const [signupFrom, setSignupFrom] = useState(todayIso);
+  const [signupTo, setSignupTo] = useState(todayIso);
+
+  const joinedRange = useMemo(
+    () => dashboardRangeBounds(joinedPreset, { from: joinedFrom, to: joinedTo }),
+    [joinedPreset, joinedFrom, joinedTo],
   );
+  const signupRange = useMemo(
+    () => dashboardRangeBounds(signupPreset, { from: signupFrom, to: signupTo }),
+    [signupPreset, signupFrom, signupTo],
+  );
+  const joinedView = useMemo(() => {
+    let self = 0;
+    let admin = 0;
+    let unknown = 0;
+    const buckets = rangeBuckets(joinedRange.start, joinedRange.end).map((bucket) => ({
+      ...bucket,
+      self: 0,
+      admin: 0,
+    }));
+    for (const business of signupBusinesses) {
+      const created = parseFinderbTimestamp(business.createdAt);
+      if (!created || created.getTime() < joinedRange.start.getTime() || created.getTime() >= joinedRange.end.getTime()) {
+        continue;
+      }
+      const source = readOnboardSource(business);
+      if (source === "self") self += 1;
+      else if (source === "admin") admin += 1;
+      else unknown += 1;
+      const bucket = buckets.find((item) => created.getTime() >= item.start && created.getTime() < item.end);
+      if (!bucket || (source !== "self" && source !== "admin")) continue;
+      if (source === "self") bucket.self += 1;
+      else bucket.admin += 1;
+    }
+    return { self, admin, unknown, buckets };
+  }, [signupBusinesses, joinedRange]);
+  const signupView = useMemo(() => {
+    const buckets = rangeBuckets(signupRange.start, signupRange.end).map((bucket) => ({
+      ...bucket,
+      users: 0,
+      merchants: 0,
+    }));
+    const place = (value: string | null | undefined, key: "users" | "merchants") => {
+      const created = parseFinderbTimestamp(value);
+      if (!created) return;
+      const bucket = buckets.find((item) => created.getTime() >= item.start && created.getTime() < item.end);
+      if (bucket) bucket[key] += 1;
+    };
+    for (const user of signupUsers) place(user.createdAt, "users");
+    for (const business of signupBusinesses) place(business.createdAt, "merchants");
+    const users = signupUsers.filter((user) => createdInRange(user.createdAt, signupRange.start, signupRange.end)).length;
+    const merchants = signupBusinesses.filter((business) =>
+      createdInRange(business.createdAt, signupRange.start, signupRange.end),
+    ).length;
+    const peak = buckets.reduce(
+      (best, day) => (day.users + day.merchants > best.total ? { label: day.label, total: day.users + day.merchants } : best),
+      { label: buckets[0]?.label || "—", total: 0 },
+    );
+    return { users, merchants, buckets, peak };
+  }, [signupUsers, signupBusinesses, signupRange]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -615,11 +742,19 @@ export default function DashboardContent({
               <h2 className="admin-card-title">How businesses joined</h2>
               <p className="admin-card-description">
                 Self registration versus profiles created in this panel
-                {stats.onboarding.weekSelf + stats.onboarding.weekAdmin > 0
-                  ? ` · ${stats.onboarding.weekSelf} self and ${stats.onboarding.weekAdmin} by admin this week`
-                  : ""}
+                {joinedView.self + joinedView.admin > 0
+                  ? ` · ${joinedView.self} self and ${joinedView.admin} by admin · ${joinedRange.label}`
+                  : ` · ${joinedRange.label}`}
               </p>
             </div>
+            <DashboardRangeControl
+              preset={joinedPreset}
+              from={joinedFrom}
+              to={joinedTo}
+              onPreset={setJoinedPreset}
+              onFrom={setJoinedFrom}
+              onTo={setJoinedTo}
+            />
             <button
               type="button"
               onClick={() => setActiveTab("Merchants")}
@@ -636,7 +771,7 @@ export default function DashboardContent({
             >
               <p className="text-[11px] font-medium text-slate-500">Self registered</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-                {stats.onboarding.self.toLocaleString()}
+                {joinedView.self.toLocaleString()}
               </p>
             </button>
             <button
@@ -646,34 +781,33 @@ export default function DashboardContent({
             >
               <p className="text-[11px] font-medium text-slate-500">Added by admin</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-                {stats.onboarding.admin.toLocaleString()}
+                {joinedView.admin.toLocaleString()}
               </p>
             </button>
           </div>
-          {stats.onboarding.self + stats.onboarding.admin > 0 && (
+          {joinedView.self + joinedView.admin > 0 && (
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 flex">
               <div
                 className="h-full bg-orange-600"
                 style={{
-                  width: `${(stats.onboarding.self / (stats.onboarding.self + stats.onboarding.admin)) * 100}%`,
+                  width: `${(joinedView.self / (joinedView.self + joinedView.admin)) * 100}%`,
                 }}
               />
               <div className="h-full flex-1 bg-amber-400" />
             </div>
           )}
-          {stats.onboarding.unknown > 0 && (
+          {joinedView.unknown > 0 && (
             <p className="mt-2 text-[11px] text-slate-500">
-              {stats.onboarding.unknown.toLocaleString()} older listings have no origin saved.
-              New signups are tagged after the onboard-source column is added.
+              {joinedView.unknown.toLocaleString()} listings in this range have no origin saved.
             </p>
           )}
           <div className="mt-4">
             <p className="mb-2 text-[11px] font-medium text-slate-500">
-              Last 8 weeks · orange is self registered, amber is added by admin
+              {joinedRange.label} · orange is self registered, amber is added by admin
             </p>
             <AdminBarChart
               height={180}
-              data={stats.onboarding.weeks.map((week) => ({
+              data={joinedView.buckets.map((week) => ({
                 label: week.label,
                 values: { self: week.self, admin: week.admin },
               }))}
@@ -745,25 +879,35 @@ export default function DashboardContent({
             canViewFinancialData ? "xl:col-span-8" : "xl:col-span-12"
           }`}
         >
-          <div className="admin-card-header">
-            <div>
+          <div className="admin-card-header !flex-wrap !items-end gap-3">
+            <div className="min-w-[12rem] flex-1">
               <h3 className="admin-card-title flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-orange-600" />
                 New registrations
               </h3>
               <p className="admin-card-description">
-                Last 7 days · peak {chartPeak.label} ({chartPeak.total})
+                {signupRange.label} · peak {signupView.peak.label} ({signupView.peak.total})
               </p>
             </div>
-            <div className="flex gap-3 text-[11px] text-slate-500 font-semibold">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-slate-700" />
-                Users ({stats.weekSignups.users})
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-orange-600" />
-                Partners ({stats.weekSignups.merchants})
-              </span>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <DashboardRangeControl
+                preset={signupPreset}
+                from={signupFrom}
+                to={signupTo}
+                onPreset={setSignupPreset}
+                onFrom={setSignupFrom}
+                onTo={setSignupTo}
+              />
+              <div className="flex gap-3 text-[11px] text-slate-500 font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-700" />
+                  Users ({signupView.users})
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-orange-600" />
+                  Partners ({signupView.merchants})
+                </span>
+              </div>
             </div>
           </div>
           <div className="px-3 pt-2 pb-3">
@@ -773,7 +917,7 @@ export default function DashboardContent({
                 { key: "users", label: "Users", color: "#334155" },
                 { key: "merchants", label: "Partners", color: "#ea580c" },
               ]}
-              data={chartData.map((d) => ({
+              data={signupView.buckets.map((d) => ({
                 label: d.label,
                 values: { users: d.users, merchants: d.merchants },
               }))}

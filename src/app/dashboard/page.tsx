@@ -2419,37 +2419,6 @@ export default function Dashboard() {
     );
   };
 
-  const chartData = useMemo(() => {
-    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const now = new Date();
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(now.getDate() - (6 - i));
-      return {
-        label: days[d.getDay()],
-        date: d.toDateString(),
-        users: 0,
-        merchants: 0,
-      };
-    });
-
-    users.forEach((u) => {
-      if (!u.createdAt) return;
-      const d = new Date(u.createdAt).toDateString();
-      const day = last7Days.find((ld) => ld.date === d);
-      if (day) day.users++;
-    });
-
-    allBusinessData.forEach((m) => {
-      if (!m.createdAt) return;
-      const d = new Date(m.createdAt).toDateString();
-      const day = last7Days.find((ld) => ld.date === d);
-      if (day) day.merchants++;
-    });
-
-    return last7Days;
-  }, [users, allBusinessData]);
-
   const recentActivities = useMemo(() => {
     const activities: Activity[] = [];
 
@@ -3160,7 +3129,8 @@ export default function Dashboard() {
             handleApprove={handleDashboardApprove}
             handleReject={handleDashboardReject}
             onSnooze={(req) => openDashboardDecision(req, "snooze")}
-            chartData={chartData}
+            signupUsers={users}
+            signupBusinesses={allBusinessData}
             recentActivities={recentActivities}
             stats={dashboardStats}
             sessionStartedAt={
@@ -3536,7 +3506,8 @@ export default function Dashboard() {
             handleApprove={handleDashboardApprove}
             handleReject={handleDashboardReject}
             onSnooze={(req) => openDashboardDecision(req, "snooze")}
-            chartData={chartData}
+            signupUsers={users}
+            signupBusinesses={allBusinessData}
             recentActivities={recentActivities}
             stats={dashboardStats}
             sessionStartedAt={
