@@ -220,6 +220,7 @@ export async function POST(request: Request) {
         workEmail: normalized.emailUnavailable ? "" : normalized.email,
         email: normalized.email,
         mobile: normalized.mobile,
+        mobileVerified: normalized.markPhoneVerified,
         businessName: normalized.businessName,
         displayName: normalized.displayName,
         owner_name: normalized.fullName,

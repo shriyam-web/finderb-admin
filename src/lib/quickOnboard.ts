@@ -55,6 +55,8 @@ export type QuickOnboardDraft = QuickOnboardAiFields & {
   categoryMatched: boolean;
   /** Editable on the review form; not inferred from Google/AI. */
   paymentModes: string[];
+  /** Set by the admin when the number is a landline or toll-free. */
+  markPhoneVerified: boolean;
 };
 
 export type QuickOnboardParseResult =
@@ -222,8 +224,8 @@ FIELD RULES
 - ownerFullName: real owner / contact person only if clearly present in the text. If unknown, use "" — never invent and never copy businessName.
 - loginEmail: real business/owner email only if clearly present. NEVER invent Gmail/Yahoo/etc.
 - emailUnavailable: true when no real email exists; then loginEmail must be "".
-- mobile: primary Indian mobile as 10 digits only (no +91 / spaces / dashes). Strip country code if present.
-- publicPhone: listing/display phone as 10 digits; if missing, copy mobile.
+- mobile: Indian mobile (10 digits, starts 6–9), landline, or toll-free (1800 / 1860). Digits only, no +91 or spaces. Keep a leading 1800. 8 to 11 digits.
+- publicPhone: same rules as mobile. If missing, copy mobile.
 - addressLine1: street / building / area (at least a short street line).
 - addressLine2: landmark or floor if present, else "".
 - city / state: Indian city and state names (expand abbreviations when obvious, e.g. "DL" → "Delhi", "MH" → "Maharashtra").
@@ -403,7 +405,8 @@ function collectFieldIssues(fields: QuickOnboardAiFields): {
   }
 
   const mobileError = indianMobileValidationError(fields.mobile, {
-    label: "mobile number",
+    label: "phone number",
+    allowLandline: true,
   });
   if (fields.mobile && mobileError) errors.push(mobileError);
 
@@ -676,6 +679,7 @@ export function draftFromAiFields(
     resolvedCategory: resolved.matched ? resolved.label : fallbackLabel,
     categoryMatched: resolved.matched,
     paymentModes: [...DEFAULT_ONBOARDING_PAYMENT_MODES],
+    markPhoneVerified: false,
   };
 }
 
@@ -690,6 +694,7 @@ export function toRegistrationPayload(
     emailUnavailable: draft.emailUnavailable,
     password,
     mobile: draft.mobile,
+    markPhoneVerified: draft.markPhoneVerified,
     businessName: draft.businessName,
     displayName: draft.displayName || draft.businessName,
     category: draft.resolvedCategory || draft.category,

@@ -2,7 +2,12 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { City, Country, State } from "country-state-city";
-import { indianMobileValidationError, extractIndianMobileDigits } from "../lib/indianPhone";
+import {
+  extractIndianMobileDigits,
+  indianMobileValidationError,
+  isValidIndianLandlineDigits,
+  isValidIndianMobileDigits,
+} from "../lib/indianPhone";
 import { validateRegistrationPassword } from "../lib/merchantPasswordPolicy";
 import {
   REGISTRATION_EMAIL_REGEX,
@@ -10,7 +15,12 @@ import {
   MIN_ADDRESS_LINE1_LENGTH,
 } from "../lib/merchantRegistration";
 import { DEFAULT_ONBOARDING_PAYMENT_MODES } from "../lib/paymentModes";
-import { getBusinessLoginUrl, getBusinessProfileUrl } from "../lib/site";
+import {
+  getBusinessLoginUrl,
+  getBusinessProfileUrl,
+  getMerchantWebPayUrl,
+  PLAY_STORE_URL,
+} from "../lib/site";
 import { isPlaceholderEmail } from "../lib/placeholderEmail";
 import { FormOnboardArt } from "./OnboardHeroArt";
 import PaymentModesCheckboxes from "./PaymentModesCheckboxes";
@@ -51,6 +61,7 @@ type FormState = {
   state: string;
   city: string;
   publicPhone: string;
+  markPhoneVerified: boolean;
   activateImmediately: boolean;
   paymentModes: string[];
 };
@@ -76,6 +87,7 @@ const INITIAL_FORM: FormState = {
   state: "",
   city: "",
   publicPhone: "",
+  markPhoneVerified: false,
   activateImmediately: false,
   paymentModes: [...DEFAULT_ONBOARDING_PAYMENT_MODES],
 };
@@ -100,6 +112,10 @@ type Props = {
   canManage?: boolean;
 };
 
+function showMobileCountryCode(digits: string): boolean {
+  return !digits || /^[6-9]/.test(digits);
+}
+
 function buildMerchantShareMessage(input: {
   ownerName: string;
   businessName: string;
@@ -108,6 +124,8 @@ function buildMerchantShareMessage(input: {
   mobile: string;
   registrationNumber: string;
   loginUrl: string;
+  appUrl: string;
+  payUrl: string;
 }): string {
   const name = input.ownerName.trim() || "there";
   const placeholderNote = isPlaceholderEmail(input.email)
@@ -133,7 +151,11 @@ Getting started
 1. Open the link above and sign in with your email and password.
 2. Complete your business profile — photos, about, working hours, and WhatsApp.
 3. Review your public listing and confirm contact details look right.
-4. When you want to grow, upgrade from Free/Starter after payment.
+4. When you want to grow, pay for a plan in your browser (this stays on the website, not in the app):
+${input.payUrl}
+
+Get the FinderB app:
+${input.appUrl}
 
 Need help? Reply to this message and our team will assist you.
 
@@ -202,6 +224,8 @@ export default function MerchantRegistrationContent({
       mobile: created.mobile || form.mobile,
       registrationNumber: created.registrationNumber,
       loginUrl,
+      appUrl: PLAY_STORE_URL,
+      payUrl: getMerchantWebPayUrl(created.id),
     });
   }, [
     created,
@@ -287,7 +311,8 @@ export default function MerchantRegistrationContent({
     const passwordError = validateRegistrationPassword(form.password);
     if (passwordError) next.password = passwordError;
     const mobileError = indianMobileValidationError(form.mobile, {
-      label: "mobile number",
+      label: "phone number",
+      allowLandline: true,
     });
     if (mobileError) next.mobile = mobileError;
     return next;
@@ -406,6 +431,7 @@ export default function MerchantRegistrationContent({
           emailUnavailable: form.emailUnavailable,
           password: form.password,
           mobile: form.mobile,
+          markPhoneVerified: form.markPhoneVerified,
           businessName: form.businessName,
           displayName: form.displayName,
           category: form.mappedCategories,
@@ -459,8 +485,8 @@ export default function MerchantRegistrationContent({
   const whatsappShareUrl = useMemo(() => {
     if (!shareMessage || !created?.mobile) return null;
     const digits = created.mobile.replace(/\D/g, "");
-    const phone = digits.length === 10 ? `91${digits}` : digits;
-    return `https://wa.me/${phone}?text=${encodeURIComponent(shareMessage)}`;
+    if (!isValidIndianMobileDigits(digits)) return null;
+    return `https://wa.me/91${digits}?text=${encodeURIComponent(shareMessage)}`;
   }, [shareMessage, created?.mobile]);
 
   const stepCopy =
@@ -632,28 +658,48 @@ export default function MerchantRegistrationContent({
                 </Field>
                 <Field
                   id="mobile"
-                  label="Mobile *"
+                  label="Phone *"
                   error={errors.mobile}
-                  hint="10-digit Indian number"
+                  hint="Mobile, landline, or toll-free (1800 / 1860)"
                   className="md:col-span-2"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">
-                      +91
-                    </span>
+                    {showMobileCountryCode(form.mobile) ? (
+                      <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">
+                        +91
+                      </span>
+                    ) : null}
                     <input
                       id="mobile"
                       className="admin-input"
                       value={form.mobile}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const mobile = extractIndianMobileDigits(e.target.value);
                         patch({
-                          mobile: extractIndianMobileDigits(e.target.value),
-                        })
-                      }
-                      placeholder="98XXXXXXXX"
+                          mobile,
+                          markPhoneVerified: isValidIndianLandlineDigits(mobile)
+                            ? form.markPhoneVerified
+                            : false,
+                        });
+                      }}
+                      placeholder="98XXXXXXXX or 1800…"
                       inputMode="numeric"
                     />
                   </div>
+                  {isValidIndianLandlineDigits(form.mobile) ? (
+                    <label className="mt-2 flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-3.5 w-3.5 accent-teal-700"
+                        checked={form.markPhoneVerified}
+                        onChange={(e) => patch({ markPhoneVerified: e.target.checked })}
+                      />
+                      <span className="text-[11px] leading-snug text-slate-600">
+                        Mark this landline or toll-free number verified now. OTP
+                        cannot be sent to it, so the business cannot verify it later.
+                      </span>
+                    </label>
+                  ) : null}
                 </Field>
               </div>
 
@@ -885,11 +931,14 @@ export default function MerchantRegistrationContent({
                   id="publicPhone"
                   label="Public phone *"
                   error={errors.publicPhone}
+                  hint="Mobile, landline, or toll-free (1800 / 1860)"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">
-                      +91
-                    </span>
+                    {showMobileCountryCode(form.publicPhone) ? (
+                      <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">
+                        +91
+                      </span>
+                    ) : null}
                     <input
                       id="publicPhone"
                       className="admin-input"

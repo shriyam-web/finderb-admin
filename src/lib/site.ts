@@ -6,6 +6,15 @@ export function getPublicSiteUrl(): string {
   return "https://finderb.com";
 }
 
+export const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.finderb.app&pcampaignid=web_share";
+
+/** Browser checkout. /business/payment opens the installed app, which cannot take payment. */
+export function getMerchantWebPayUrl(businessId: string): string {
+  const id = encodeURIComponent(String(businessId || "").trim());
+  return `${getPublicSiteUrl()}/pay/${id}?checkout=1&billing=monthly`;
+}
+
 export function getBusinessLoginUrl(): string {
   return `${getPublicSiteUrl()}/business/login`;
 }

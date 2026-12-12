@@ -7,7 +7,12 @@ import {
   type RegistrationCategory,
 } from "./MerchantRegistrationContent";
 import { isPlaceholderEmail } from "../lib/placeholderEmail";
-import { extractIndianMobileDigits } from "../lib/indianPhone";
+import {
+  extractIndianMobileDigits,
+  isValidIndianLandlineDigits,
+  isValidIndianMobileDigits,
+  isValidIndianPhoneDigits,
+} from "../lib/indianPhone";
 import {
   buildQuickOnboardPrompt,
   draftFromAiFields,
@@ -16,7 +21,12 @@ import {
   validateQuickOnboardDraft,
   type QuickOnboardDraft,
 } from "../lib/quickOnboard";
-import { getBusinessLoginUrl, getBusinessProfileUrl } from "../lib/site";
+import {
+  getBusinessLoginUrl,
+  getBusinessProfileUrl,
+  getMerchantWebPayUrl,
+  PLAY_STORE_URL,
+} from "../lib/site";
 import { emptyWeekTimings } from "../lib/workingHours";
 import WorkingHoursEditor from "./WorkingHoursEditor";
 import { AiJsonArt, MapsImportArt } from "./OnboardHeroArt";
@@ -60,6 +70,8 @@ function buildMerchantShareMessage(input: {
   mobile: string;
   registrationNumber: string;
   loginUrl: string;
+  appUrl: string;
+  payUrl: string;
 }): string {
   const name = input.ownerName.trim() || "there";
   const placeholderNote = isPlaceholderEmail(input.email)
@@ -86,7 +98,11 @@ Getting started
 1. Open the link above and sign in with your email and password.
 2. Complete your business profile — photos, about, working hours, and WhatsApp.
 3. Review your public listing and confirm contact details look right.
-4. When you want to grow, upgrade from Free/Starter after payment.
+4. When you want to grow, pay for a plan in your browser (this stays on the website, not in the app):
+${input.payUrl}
+
+Get the FinderB app:
+${input.appUrl}
 
 Need help? Reply to this message and our team will assist you.
 
@@ -708,14 +724,16 @@ export default function QuickOnboardContent({
       mobile: created.mobile || draft?.mobile || "",
       registrationNumber: created.registrationNumber,
       loginUrl,
+      appUrl: PLAY_STORE_URL,
+      payUrl: getMerchantWebPayUrl(created.id),
     });
   }, [created, createdPassword, draft, loginUrl]);
 
   const whatsappShareUrl = useMemo(() => {
     if (!shareMessage || !created?.mobile) return null;
     const digits = created.mobile.replace(/\D/g, "");
-    const phone = digits.length === 10 ? `91${digits}` : digits;
-    return `https://wa.me/${phone}?text=${encodeURIComponent(shareMessage)}`;
+    if (!isValidIndianMobileDigits(digits)) return null;
+    return `https://wa.me/91${digits}?text=${encodeURIComponent(shareMessage)}`;
   }, [shareMessage, created?.mobile]);
 
   const createMerchant = async () => {
@@ -990,7 +1008,7 @@ export default function QuickOnboardContent({
     ? [
         draft.businessName.trim().length >= 2 && draft.businessName.trim().length <= 50,
         draft.emailUnavailable || Boolean(draft.loginEmail),
-        draft.mobile.length === 10,
+        isValidIndianPhoneDigits(draft.mobile, { allowLandline: true }),
         draft.categoryMatched,
         Boolean(draft.city && draft.state && draft.addressLine1),
       ]
@@ -1649,7 +1667,10 @@ export default function QuickOnboardContent({
                       <FieldStatus
                         label="Mobile"
                         value={draft.mobile}
-                        tone={fieldTone("mobile", draft.mobile.length === 10)}
+                        tone={fieldTone(
+                          "mobile",
+                          isValidIndianPhoneDigits(draft.mobile, { allowLandline: true }),
+                        )}
                       />
                       <FieldStatus
                         label="Category"
@@ -1822,17 +1843,38 @@ export default function QuickOnboardContent({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="admin-label">Mobile</span>
+                      <span className="admin-label">Phone</span>
                       <input
                         className="admin-input"
                         value={draft.mobile}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const mobile = extractIndianMobileDigits(e.target.value);
                           patchDraft({
-                            mobile: extractIndianMobileDigits(e.target.value),
-                          })
-                        }
+                            mobile,
+                            markPhoneVerified: isValidIndianLandlineDigits(mobile)
+                              ? draft.markPhoneVerified
+                              : false,
+                          });
+                        }}
                         inputMode="numeric"
+                        placeholder="Mobile, landline, or 1800"
                       />
+                      {isValidIndianLandlineDigits(draft.mobile) ? (
+                        <label className="mt-2 flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 h-3.5 w-3.5 accent-teal-700"
+                            checked={draft.markPhoneVerified}
+                            onChange={(e) =>
+                              patchDraft({ markPhoneVerified: e.target.checked })
+                            }
+                          />
+                          <span className="text-[11px] leading-snug text-slate-600">
+                            Mark this landline or toll-free number verified now.
+                            OTP cannot be sent to it.
+                          </span>
+                        </label>
+                      ) : null}
                     </label>
                     <label className="space-y-1">
                       <span className="admin-label">Public phone</span>
@@ -1847,6 +1889,7 @@ export default function QuickOnboardContent({
                           })
                         }
                         inputMode="numeric"
+                        placeholder="Mobile, landline, or 1800"
                       />
                     </label>
                     <div className="space-y-1 md:col-span-2">

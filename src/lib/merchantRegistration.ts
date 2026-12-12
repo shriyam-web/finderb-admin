@@ -1,5 +1,6 @@
 import {
   indianMobileValidationError,
+  isValidIndianLandlineDigits,
   normalizeIndianPhoneForStorage,
 } from "./indianPhone";
 import { validateRegistrationPassword } from "./merchantPasswordPolicy";
@@ -17,6 +18,8 @@ export type MerchantRegistrationPayload = {
   emailUnavailable?: boolean;
   password: string;
   mobile: string;
+  /** Admin-only. Honored only when mobile is a landline or toll-free number. */
+  markPhoneVerified?: boolean;
   businessName: string;
   displayName?: string;
   category: string;
@@ -54,6 +57,7 @@ export type NormalizedMerchantRegistration = {
   emailUnavailable: boolean;
   password: string;
   mobile: string;
+  markPhoneVerified: boolean;
   businessName: string;
   displayName: string;
   category: string;
@@ -110,7 +114,8 @@ export function validateAndNormalizeMerchantRegistration(
   if (passwordError) return { ok: false, error: passwordError };
 
   const mobileError = indianMobileValidationError(data.mobile ?? "", {
-    label: "mobile number",
+    label: "phone number",
+    allowLandline: true,
   });
   if (mobileError) return { ok: false, error: mobileError };
 
@@ -199,6 +204,9 @@ export function validateAndNormalizeMerchantRegistration(
       emailUnavailable,
       password: data.password,
       mobile: normalizeIndianPhoneForStorage(data.mobile),
+      markPhoneVerified:
+        Boolean(data.markPhoneVerified) &&
+        isValidIndianLandlineDigits(normalizeIndianPhoneForStorage(data.mobile)),
       businessName,
       displayName: displayNameRaw || businessName,
       category,
