@@ -76,6 +76,7 @@ export type MerchantBusinessRecord = {
   razorpayContactId: string | null;
   razorpayFundAccountId: string | null;
   bankName: string | null;
+  entityType?: string | null;
   kycStatus: string;
   kycMethod?: string | null;
   kycLegalName?: string | null;
@@ -155,6 +156,7 @@ type MerchantDetailModalProps = {
   onToggleFinderBVerified: () => void;
   onToggleTwoFactor?: (enabled: boolean) => Promise<void>;
   onClearKyb: () => Promise<void>;
+  onMarkKybVerified: (note?: string) => Promise<void>;
   onImageUpload: (files: File[]) => Promise<void>;
   onDeleteImage: (url: string) => Promise<void>;
   onSetProfilePicture: (url: string) => Promise<void>;
@@ -177,6 +179,18 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "badges", label: "Badges" },
   { id: "audit", label: "Audit" },
 ];
+
+function entityTypeLabel(value?: string | null): string {
+  const id = String(value || "").trim().toLowerCase();
+  const labels: Record<string, string> = {
+    proprietorship: "Sole proprietorship / Individual",
+    partnership: "Partnership firm",
+    llp: "LLP",
+    company: "Private / Public limited company",
+    other: "Other",
+  };
+  return labels[id] || (value?.trim() ? value : "—");
+}
 
 function kycStatusLabel(business: MerchantBusinessRecord): string {
   const status = (business.kycStatus || "pending").toLowerCase();
@@ -939,6 +953,7 @@ export default function MerchantDetailModal({
   onToggleFinderBVerified,
   onToggleTwoFactor,
   onClearKyb,
+  onMarkKybVerified,
   onImageUpload,
   onDeleteImage,
   onSetProfilePicture,
@@ -956,6 +971,8 @@ export default function MerchantDetailModal({
   const [isSavingPlan, setIsSavingPlan] = useState(false);
   const [isSavingExpiry, setIsSavingExpiry] = useState(false);
   const [isClearingKyb, setIsClearingKyb] = useState(false);
+  const [isMarkingKyb, setIsMarkingKyb] = useState(false);
+  const [kycDeclareChecked, setKycDeclareChecked] = useState(false);
   const [mapLink, setMapLink] = useState(() =>
     googleMapsLink(business.latitude, business.longitude),
   );
@@ -1188,16 +1205,19 @@ export default function MerchantDetailModal({
   };
 
   const nameLanguageError = mixedNameLanguageError(draft.displayName || "");
+  const identityLocked = /^(verified|approved)$/i.test(
+    String(display.kycStatus || ""),
+  );
 
   const handleSave = async () => {
     if (nameLanguageError) return;
     setIsSaving(true);
     try {
       await onSave({
-        fullName: draft.fullName,
-        owner_name: draft.owner_name,
+        fullName: identityLocked ? display.fullName : draft.fullName,
+        owner_name: identityLocked ? display.owner_name : draft.owner_name,
         owner_mobile: draft.owner_mobile,
-        businessName: draft.businessName,
+        businessName: identityLocked ? display.businessName : draft.businessName,
         displayName: draft.displayName,
         workEmail: draft.workEmail,
         mobile: draft.mobile,
@@ -1539,10 +1559,17 @@ export default function MerchantDetailModal({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                   <Section title="Contact">
+                    {identityLocked && editable ? (
+                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-950">
+                        Owner name and legal business name are locked after KYC.
+                        Clear / revoke verification before changing them, or ask
+                        the merchant to contact support.
+                      </p>
+                    ) : null}
                     <Field
                       label="Business name"
                       value={display.businessName || ""}
-                      editing={editable}
+                      editing={editable && !identityLocked}
                       onChange={(v) => patchDraft({ businessName: v })}
                     />
                     <Field
@@ -1561,7 +1588,7 @@ export default function MerchantDetailModal({
                     <Field
                       label="Owner"
                       value={display.fullName || ""}
-                      editing={editable}
+                      editing={editable && !identityLocked}
                       onChange={(v) =>
                         patchDraft({ fullName: v, owner_name: v || null })
                       }
@@ -1653,6 +1680,10 @@ export default function MerchantDetailModal({
                       options={["Active", "Inactive", "Pending", "Rejected"]}
                       onChange={(v) => patchDraft({ status: v })}
                       hint="Controls public profile visibility"
+                    />
+                    <Row
+                      label="Business type"
+                      value={entityTypeLabel(display.entityType)}
                     />
                     <Row
                       label="KYC status"
@@ -2047,6 +2078,17 @@ export default function MerchantDetailModal({
             {tab === "kyc" && (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                  <Section title="Identity on listing">
+                    <Row label="Business type" value={entityTypeLabel(display.entityType)} />
+                    <Row label="Legal business name" value={display.businessName} />
+                    <Row label="Owner name" value={display.owner_name || display.fullName} />
+                    <Row label="Display name" value={display.displayName} />
+                    <Row label="KYC status" value={kycStatusLabel(display)} />
+                    <Row
+                      label="Public tick"
+                      value={display.isFinderBVerified ? "On" : "Off"}
+                    />
+                  </Section>
                   <Section title="Cashfree verification">
                     <Row label="Status" value={kycStatusLabel(display)} />
                     <Row label="Check" value={display.kycMethod || "—"} />
@@ -2067,21 +2109,52 @@ export default function MerchantDetailModal({
                       mono
                     />
                     {canManage && (
-                      <div className="px-3 py-3">
-                        <button
-                          type="button"
-                          disabled={isClearingKyb}
-                          onClick={() => {
-                            setIsClearingKyb(true);
-                            void onClearKyb().finally(() => setIsClearingKyb(false));
-                          }}
-                          className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
-                        >
-                          {isClearingKyb ? "Removing…" : "Remove verification and public tick"}
-                        </button>
-                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                          The owner can submit PAN or Udyam again from the website or the app.
-                        </p>
+                      <div className="space-y-3 px-3 py-3">
+                        {!/^(verified|approved)$/i.test(display.kycStatus || "") ? (
+                          <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                            <label className="flex items-start gap-2 text-[12px] leading-relaxed text-emerald-950">
+                              <input
+                                type="checkbox"
+                                className="mt-0.5"
+                                checked={kycDeclareChecked}
+                                onChange={(e) => setKycDeclareChecked(e.target.checked)}
+                              />
+                              <span>
+                                I declare that I have verified this business and checked that the
+                                KYC documents match with the information provided.
+                              </span>
+                            </label>
+                            <button
+                              type="button"
+                              disabled={isMarkingKyb || !kycDeclareChecked}
+                              onClick={() => {
+                                setIsMarkingKyb(true);
+                                void onMarkKybVerified()
+                                  .then(() => setKycDeclareChecked(false))
+                                  .finally(() => setIsMarkingKyb(false));
+                              }}
+                              className="mt-3 rounded-lg border border-emerald-300 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                            >
+                              {isMarkingKyb ? "Marking…" : "Mark as KYC verified"}
+                            </button>
+                          </div>
+                        ) : null}
+                        <div>
+                          <button
+                            type="button"
+                            disabled={isClearingKyb}
+                            onClick={() => {
+                              setIsClearingKyb(true);
+                              void onClearKyb().finally(() => setIsClearingKyb(false));
+                            }}
+                            className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                          >
+                            {isClearingKyb ? "Removing…" : "Remove verification and public tick"}
+                          </button>
+                          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                            The owner can submit PAN or Udyam again from the website or the app.
+                          </p>
+                        </div>
                       </div>
                     )}
                   </Section>

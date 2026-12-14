@@ -433,6 +433,7 @@ interface BusinessData {
   razorpayContactId: string | null;
   razorpayFundAccountId: string | null;
   bankName: string | null;
+  entityType?: string | null;
   kycStatus: string;
   kycMethod?: string | null;
   kycLegalName?: string | null;
@@ -6602,6 +6603,54 @@ function MerchantsContent({
     toast("Business verification removed", "success", "15m");
   };
 
+  const markBusinessKybVerified = async (id: string) => {
+    if (!canManage) return;
+    if (
+      !confirm(
+        "Mark this business as KYC verified? This turns on the FinderB verification tick.",
+      )
+    ) {
+      return;
+    }
+    const now = new Date().toISOString();
+    const legalName =
+      selectedBusiness?.id === id
+        ? selectedBusiness.businessName || selectedBusiness.owner_name || selectedBusiness.fullName || null
+        : null;
+    const verified = {
+      kycStatus: "verified",
+      isFinderBVerified: true,
+      hasVerifiedBadge: true,
+      kycMethod: "admin",
+      kycLegalName: legalName,
+      kycVerifiedAt: now,
+      kycReferenceId: `admin:${adminSession?.email || adminSession?.id || "staff"}`,
+    };
+    const supabase = createClient();
+    const { error } = await supabase.from("Business").update(verified).eq("id", id);
+    if (error) {
+      toast("Could not mark verification: " + error.message, "error");
+      return;
+    }
+    setSelectedBusiness((prev) => (prev && prev.id === id ? { ...prev, ...verified } : prev));
+    setActiveMerchants((prev) =>
+      prev.map((merchant) =>
+        merchant.id === id ? { ...merchant, isFinderBVerified: true } : merchant,
+      ),
+    );
+    await logMerchantAudit({
+      merchantId: id,
+      actor: adminSession,
+      action: "kyb.admin_verified",
+      summary: "Admin marked business KYC verified after document check declaration",
+      changes: diffAuditChanges(
+        { kycStatus: selectedBusiness?.kycStatus || "pending" },
+        { kycStatus: "verified", kycMethod: "admin" },
+      ),
+    });
+    toast("Business marked KYC verified", "success", "15m");
+  };
+
   const handleDeleteMerchant = async (id: string) => {
     if (!canManage) return;
     if (
@@ -7582,6 +7631,7 @@ function MerchantsContent({
             toggleMerchantStatus(selectedBusiness.id, selectedBusiness.status);
           }}
           onClearKyb={() => clearBusinessKyb(selectedBusiness.id)}
+          onMarkKybVerified={() => markBusinessKybVerified(selectedBusiness.id)}
           onToggleFinderBVerified={() =>
             toggleFinderBVerified(
               selectedBusiness.id,
