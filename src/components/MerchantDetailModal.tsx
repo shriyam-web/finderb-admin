@@ -1214,10 +1214,10 @@ export default function MerchantDetailModal({
     setIsSaving(true);
     try {
       await onSave({
-        fullName: identityLocked ? display.fullName : draft.fullName,
-        owner_name: identityLocked ? display.owner_name : draft.owner_name,
+        fullName: draft.fullName,
+        owner_name: draft.owner_name,
         owner_mobile: draft.owner_mobile,
-        businessName: identityLocked ? display.businessName : draft.businessName,
+        businessName: draft.businessName,
         displayName: draft.displayName,
         workEmail: draft.workEmail,
         mobile: draft.mobile,
@@ -1560,16 +1560,17 @@ export default function MerchantDetailModal({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                   <Section title="Contact">
                     {identityLocked && editable ? (
-                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-950">
-                        Owner name and legal business name are locked after KYC.
-                        Clear / revoke verification before changing them, or ask
-                        the merchant to contact support.
+                      <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-snug text-sky-950">
+                        This business is KYC verified. Merchants cannot change
+                        owner name or legal business name themselves — only
+                        admins can. After you edit, re-check that documents still
+                        match if the public tick should stay on.
                       </p>
                     ) : null}
                     <Field
                       label="Business name"
                       value={display.businessName || ""}
-                      editing={editable && !identityLocked}
+                      editing={editable}
                       onChange={(v) => patchDraft({ businessName: v })}
                     />
                     <Field
@@ -1588,7 +1589,7 @@ export default function MerchantDetailModal({
                     <Field
                       label="Owner"
                       value={display.fullName || ""}
-                      editing={editable && !identityLocked}
+                      editing={editable}
                       onChange={(v) =>
                         patchDraft({ fullName: v, owner_name: v || null })
                       }
