@@ -87,6 +87,11 @@ export type MerchantBusinessRecord = {
   gstin?: string | null;
   gstLegalName?: string | null;
   gstStatus?: string | null;
+  cinNumber?: string | null;
+  ownerKycStatus?: string | null;
+  ownerKycName?: string | null;
+  ownerKycVerifiedAt?: string | null;
+  ownerKycReferenceId?: string | null;
   hasVerifiedBadge: boolean;
   paymentStatus: string;
   paymentId: string | null;
@@ -198,11 +203,17 @@ function kycStatusLabel(business: MerchantBusinessRecord): string {
     const via =
       business.kycMethod === "udyam"
         ? "Udyam"
-        : business.kycMethod === "pan"
-          ? "PAN"
-          : "Cashfree";
+        : business.kycMethod === "cin"
+          ? "CIN"
+          : business.kycMethod === "pan"
+            ? "PAN"
+            : business.kycMethod === "admin"
+              ? "Admin"
+              : "Cashfree";
     return `Verified with ${via}`;
   }
+  if (status === "pending_review") return "Pending FinderB review";
+  if (status === "owner_verified") return "Owner verified — business tick pending";
   if (status === "revoked") return "Revoked by admin";
   if (status === "rejected") return "Name did not match";
   return "Not verified";
@@ -2084,18 +2095,43 @@ export default function MerchantDetailModal({
                     <Row label="Legal business name" value={display.businessName} />
                     <Row label="Owner name" value={display.owner_name || display.fullName} />
                     <Row label="Display name" value={display.displayName} />
-                    <Row label="KYC status" value={kycStatusLabel(display)} />
+                    <Row label="Business KYC status" value={kycStatusLabel(display)} />
                     <Row
                       label="Public tick"
                       value={display.isFinderBVerified ? "On" : "Off"}
                     />
                   </Section>
-                  <Section title="Cashfree verification">
+                  <Section title="Owner DigiLocker">
+                    <Row
+                      label="Owner KYC"
+                      value={
+                        /^(verified)$/i.test(display.ownerKycStatus || "")
+                          ? "Verified"
+                          : display.ownerKycStatus || "Not done"
+                      }
+                    />
+                    <Row label="Owner verified name" value={display.ownerKycName} />
+                    <Row
+                      label="Owner verified at"
+                      value={
+                        display.ownerKycVerifiedAt
+                          ? formatDateTimeInr(display.ownerKycVerifiedAt)
+                          : "—"
+                      }
+                    />
+                    <Row
+                      label="Owner DigiLocker ref"
+                      value={display.ownerKycReferenceId}
+                      mono
+                    />
+                  </Section>
+                  <Section title="Cashfree business check">
                     <Row label="Status" value={kycStatusLabel(display)} />
                     <Row label="Check" value={display.kycMethod || "—"} />
                     <Row label="Registered name" value={display.kycLegalName} />
                     <Row label="PAN" value={display.panMasked} mono />
                     <Row label="Udyam" value={display.udyamNumber} mono />
+                    <Row label="CIN" value={display.cinNumber} mono />
                     <Row
                       label="Verified at"
                       value={
