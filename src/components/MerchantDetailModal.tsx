@@ -91,6 +91,7 @@ export type MerchantBusinessRecord = {
   ownerKycName?: string | null;
   ownerKycVerifiedAt?: string | null;
   ownerKycReferenceId?: string | null;
+  kycHoldReason?: string | null;
   hasVerifiedBadge: boolean;
   paymentStatus: string;
   paymentId: string | null;
@@ -983,6 +984,7 @@ export default function MerchantDetailModal({
   const [isClearingKyb, setIsClearingKyb] = useState(false);
   const [isMarkingKyb, setIsMarkingKyb] = useState(false);
   const [kycDeclareChecked, setKycDeclareChecked] = useState(false);
+  const [kycMarkReason, setKycMarkReason] = useState("");
   const [mapLink, setMapLink] = useState(() =>
     googleMapsLink(business.latitude, business.longitude),
   );
@@ -1177,6 +1179,7 @@ export default function MerchantDetailModal({
       "latitude",
       "longitude",
       "status",
+      "entityType",
       "about",
       "keywords",
       "discountRange",
@@ -1243,6 +1246,7 @@ export default function MerchantDetailModal({
         latitude: draft.latitude,
         longitude: draft.longitude,
         status: draft.status,
+        entityType: draft.entityType || null,
         about: draft.about,
         keywords: draft.keywords,
         discountRange: draft.discountRange,
@@ -1692,10 +1696,28 @@ export default function MerchantDetailModal({
                       onChange={(v) => patchDraft({ status: v })}
                       hint="Controls public profile visibility"
                     />
-                    <Row
-                      label="Business type"
-                      value={entityTypeLabel(display.entityType)}
-                    />
+                    {editable ? (
+                      <Field
+                        label="Business type"
+                        value={display.entityType || ""}
+                        editing
+                        type="select"
+                        options={[
+                          "proprietorship",
+                          "partnership",
+                          "llp",
+                          "company",
+                          "other",
+                        ]}
+                        onChange={(v) => patchDraft({ entityType: v || null })}
+                        hint="Only admins can change this after registration."
+                      />
+                    ) : (
+                      <Row
+                        label="Business type"
+                        value={entityTypeLabel(display.entityType)}
+                      />
+                    )}
                     <Row
                       label="KYC status"
                       value={kycStatusLabel(display)}
@@ -2096,6 +2118,10 @@ export default function MerchantDetailModal({
                     <Row label="Display name" value={display.displayName} />
                     <Row label="Business KYC status" value={kycStatusLabel(display)} />
                     <Row
+                      label="Hold reason"
+                      value={display.kycHoldReason || "—"}
+                    />
+                    <Row
                       label="Public tick"
                       value={display.isFinderBVerified ? "On" : "Off"}
                     />
@@ -2148,7 +2174,17 @@ export default function MerchantDetailModal({
                       <div className="space-y-3 px-3 py-3">
                         {!/^(verified|approved)$/i.test(display.kycStatus || "") ? (
                           <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
-                            <label className="flex items-start gap-2 text-[12px] leading-relaxed text-emerald-950">
+                            <label className="block text-[12px] font-medium text-emerald-950">
+                              Reason for marking verified
+                              <textarea
+                                value={kycMarkReason}
+                                onChange={(e) => setKycMarkReason(e.target.value)}
+                                rows={3}
+                                className="mt-1.5 w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-2 text-[12px] text-slate-800 outline-none focus:border-emerald-400"
+                                placeholder="What you checked (docs, call, MCA listing, etc.)"
+                              />
+                            </label>
+                            <label className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-emerald-950">
                               <input
                                 type="checkbox"
                                 className="mt-0.5"
@@ -2162,11 +2198,18 @@ export default function MerchantDetailModal({
                             </label>
                             <button
                               type="button"
-                              disabled={isMarkingKyb || !kycDeclareChecked}
+                              disabled={
+                                isMarkingKyb ||
+                                !kycDeclareChecked ||
+                                kycMarkReason.trim().length < 8
+                              }
                               onClick={() => {
                                 setIsMarkingKyb(true);
-                                void onMarkKybVerified()
-                                  .then(() => setKycDeclareChecked(false))
+                                void onMarkKybVerified(kycMarkReason.trim())
+                                  .then(() => {
+                                    setKycDeclareChecked(false);
+                                    setKycMarkReason("");
+                                  })
                                   .finally(() => setIsMarkingKyb(false));
                               }}
                               className="mt-3 rounded-lg border border-emerald-300 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"

@@ -448,6 +448,7 @@ interface BusinessData {
   ownerKycName?: string | null;
   ownerKycVerifiedAt?: string | null;
   ownerKycReferenceId?: string | null;
+  kycHoldReason?: string | null;
   hasVerifiedBadge: boolean;
   paymentStatus: string;
   paymentId: string | null;
@@ -6607,8 +6608,13 @@ function MerchantsContent({
     toast("Business verification removed", "success", "15m");
   };
 
-  const markBusinessKybVerified = async (id: string) => {
+  const markBusinessKybVerified = async (id: string, note?: string) => {
     if (!canManage) return;
+    const reason = String(note || "").trim();
+    if (reason.length < 8) {
+      toast("Add a short reason (at least 8 characters) before marking verified.", "error");
+      return;
+    }
     if (
       !confirm(
         "Mark this business as KYC verified? This turns on the FinderB verification tick.",
@@ -6629,6 +6635,7 @@ function MerchantsContent({
       kycLegalName: legalName,
       kycVerifiedAt: now,
       kycReferenceId: `admin:${adminSession?.email || adminSession?.id || "staff"}`,
+      kycHoldReason: null,
     };
     const supabase = createClient();
     const { error } = await supabase.from("Business").update(verified).eq("id", id);
@@ -6646,10 +6653,13 @@ function MerchantsContent({
       merchantId: id,
       actor: adminSession,
       action: "kyb.admin_verified",
-      summary: "Admin marked business KYC verified after document check declaration",
+      summary: `Admin marked business KYC verified: ${reason}`,
       changes: diffAuditChanges(
-        { kycStatus: selectedBusiness?.kycStatus || "pending" },
-        { kycStatus: "verified", kycMethod: "admin" },
+        {
+          kycStatus: selectedBusiness?.kycStatus || "pending",
+          kycHoldReason: selectedBusiness?.kycHoldReason || null,
+        },
+        { kycStatus: "verified", kycMethod: "admin", kycHoldReason: null, reason },
       ),
     });
     toast("Business marked KYC verified", "success", "15m");
@@ -6802,6 +6812,7 @@ function MerchantsContent({
       latitude: updates.latitude,
       longitude: updates.longitude,
       status: updates.status,
+      entityType: updates.entityType ?? null,
       about: updates.about,
       keywords: updates.keywords,
       discountRange: updates.discountRange,
@@ -7635,7 +7646,7 @@ function MerchantsContent({
             toggleMerchantStatus(selectedBusiness.id, selectedBusiness.status);
           }}
           onClearKyb={() => clearBusinessKyb(selectedBusiness.id)}
-          onMarkKybVerified={() => markBusinessKybVerified(selectedBusiness.id)}
+          onMarkKybVerified={(note) => markBusinessKybVerified(selectedBusiness.id, note)}
           onToggleFinderBVerified={() =>
             toggleFinderBVerified(
               selectedBusiness.id,
