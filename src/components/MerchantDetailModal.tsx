@@ -89,8 +89,10 @@ export type MerchantBusinessRecord = {
   gstStatus?: string | null;
   ownerKycStatus?: string | null;
   ownerKycName?: string | null;
+  ownerKycDob?: string | null;
   ownerKycVerifiedAt?: string | null;
   ownerKycReferenceId?: string | null;
+  kycDirectorDin?: string | null;
   kycHoldReason?: string | null;
   hasVerifiedBadge: boolean;
   paymentStatus: string;
@@ -2136,6 +2138,7 @@ export default function MerchantDetailModal({
                       }
                     />
                     <Row label="Owner verified name" value={display.ownerKycName} />
+                    <Row label="Owner DOB (DigiLocker)" value={display.ownerKycDob || "—"} mono />
                     <Row
                       label="Owner verified at"
                       value={
@@ -2157,6 +2160,7 @@ export default function MerchantDetailModal({
                     <Row label="PAN" value={display.panMasked} mono />
                     <Row label="Udyam" value={display.udyamNumber} mono />
                     <Row label="CIN" value={display.cinNumber} mono />
+                    <Row label="Matched director DIN" value={display.kycDirectorDin || "—"} mono />
                     <Row
                       label="Verified at"
                       value={

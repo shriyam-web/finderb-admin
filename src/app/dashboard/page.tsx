@@ -446,6 +446,8 @@ interface BusinessData {
   gstStatus?: string | null;
   ownerKycStatus?: string | null;
   ownerKycName?: string | null;
+  ownerKycDob?: string | null;
+  kycDirectorDin?: string | null;
   ownerKycVerifiedAt?: string | null;
   ownerKycReferenceId?: string | null;
   kycHoldReason?: string | null;
