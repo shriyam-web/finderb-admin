@@ -444,7 +444,6 @@ interface BusinessData {
   gstin?: string | null;
   gstLegalName?: string | null;
   gstStatus?: string | null;
-  cinNumber?: string | null;
   ownerKycStatus?: string | null;
   ownerKycName?: string | null;
   ownerKycVerifiedAt?: string | null;

@@ -87,7 +87,6 @@ export type MerchantBusinessRecord = {
   gstin?: string | null;
   gstLegalName?: string | null;
   gstStatus?: string | null;
-  cinNumber?: string | null;
   ownerKycStatus?: string | null;
   ownerKycName?: string | null;
   ownerKycVerifiedAt?: string | null;
@@ -1217,7 +1216,7 @@ export default function MerchantDetailModal({
 
   const nameLanguageError = mixedNameLanguageError(draft.displayName || "");
   const identityLocked = /^(verified|approved)$/i.test(
-    String(display.kycStatus || ""),
+    String(business.kycStatus || ""),
   );
 
   const handleSave = async () => {
