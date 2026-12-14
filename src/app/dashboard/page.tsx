@@ -158,6 +158,11 @@ import {
   readOnboardSource,
   type OnboardSource,
 } from "../../lib/onboardSource";
+import {
+  readSignupClient,
+  signupClientLabel,
+  type SignupClient,
+} from "../../lib/signupClient";
 import { byOldestWait, waitingLabel } from "../../lib/waitingLabel";
 import { ADMIN_PANEL_REFRESH } from "../../lib/adminPanelRefresh";
 import { clearAdminFloatingPositions } from "../../lib/adminFabPosition";
@@ -174,6 +179,7 @@ interface User {
   phoneVerified?: boolean | null;
   authProvider?: string | null;
   avatarUrl?: string | null;
+  signupClient?: SignupClient | null;
   updatedAt?: string | null;
 }
 
@@ -199,6 +205,8 @@ interface Merchant {
   createdAt: string | null;
   hasViewablePassword: boolean;
   onboardSource: OnboardSource | null;
+  signupClient?: SignupClient | null;
+  twoFactorEnabled?: boolean;
   profilePictureUrl?: string | null;
 }
 
@@ -262,9 +270,11 @@ function mapBusinessToMerchant(m: any): Merchant {
     state: m.state || null,
     phone: m.publicPhone || m.mobile || m.owner_mobile || null,
     createdAt: m.createdAt || null,
-    onboardSource: readOnboardSource(m),
-    profilePictureUrl: coverPhoto(m),
-    hasViewablePassword: (() => {
+  onboardSource: readOnboardSource(m),
+  signupClient: readSignupClient(m),
+  twoFactorEnabled: Boolean(m.twoFactorEnabled),
+  profilePictureUrl: coverPhoto(m),
+  hasViewablePassword: (() => {
       const classified = classifyStoredPassword(m.password);
       return Boolean(classified && classified !== PASSWORD_HASHED_DISPLAY);
     })(),
@@ -287,6 +297,7 @@ function mapBusinessToMerchantRequest(m: any): MerchantRequest {
     }),
     registrationNumber: m.registrationNumber || null,
     onboardSource: readOnboardSource(m),
+    signupClient: readSignupClient(m),
     createdAt: m.createdAt || null,
     holdReason: typeof m.listingHoldReason === "string" ? m.listingHoldReason : null,
     holdAt: typeof m.listingHoldAt === "string" ? m.listingHoldAt : null,
@@ -322,12 +333,21 @@ function coverPhoto(row: { profilePictureUrl?: string | null; images?: unknown }
   return null;
 }
 
-function PersonFace({ name, photoUrl }: { name: string; photoUrl?: string | null }) {
+function PersonFace({
+  name,
+  photoUrl,
+  size = 32,
+}: {
+  name: string;
+  photoUrl?: string | null;
+  size?: number;
+}) {
   const photo = /^https?:\/\//i.test(photoUrl?.trim() || "") ? photoUrl!.trim() : "";
   const [failed, setFailed] = useState(false);
+  const dim = { height: size, width: size };
   if (photo && !failed) {
     return (
-      <span className="admin-avatar !h-8 !w-8 overflow-hidden p-0">
+      <span className="admin-avatar overflow-hidden p-0 shrink-0" style={dim}>
         <img
           src={photo}
           alt=""
@@ -337,7 +357,28 @@ function PersonFace({ name, photoUrl }: { name: string; photoUrl?: string | null
       </span>
     );
   }
-  return <div className="admin-avatar !h-8 !w-8 !text-[11px]">{personInitials(name)}</div>;
+  return (
+    <div className="admin-avatar shrink-0 !text-[11px]" style={dim}>
+      {personInitials(name)}
+    </div>
+  );
+}
+
+function mapUserRow(row: any): User {
+  return {
+    id: row.id,
+    fullName: row.fullName || "",
+    email: row.email || "",
+    createdAt: row.createdAt || "",
+    password: row.password,
+    phone: row.phone,
+    emailVerified: row.emailVerified,
+    phoneVerified: row.phoneVerified,
+    authProvider: row.authProvider,
+    avatarUrl: row.avatarUrl,
+    signupClient: readSignupClient(row),
+    updatedAt: row.updatedAt,
+  };
 }
 
 function splitBusinessRows(rows: any[]) {
@@ -444,6 +485,8 @@ interface BusinessData {
   yearsInBusiness: number | null;
   youtubeUrl: string | null;
   onboardSource?: string | null;
+  signupClient?: string | null;
+  twoFactorEnabled?: boolean | null;
   listingHoldReason?: string | null;
   listingHoldAt?: string | null;
   review: unknown;
@@ -2049,7 +2092,7 @@ export default function Dashboard() {
           reportFetchError("❌ User fetch error:", userError);
         } else {
           console.log("✅ Users fetched:", userData?.length || 0);
-          if (userData) setUsers(userData);
+          if (userData) setUsers(userData.map(mapUserRow));
         }
 
         console.log("🚀 Fetching business data from Supabase...");
@@ -2135,7 +2178,7 @@ export default function Dashboard() {
         if (error) {
           console.error("Error fetching users:", error);
         } else {
-          setUsers(data || []);
+          setUsers((data || []).map(mapUserRow));
         }
       }
     };
@@ -3196,6 +3239,7 @@ export default function Dashboard() {
             uploadProgress={uploadProgress}
             setUploadProgress={setUploadProgress}
             canViewFinancialData={canViewFinancialData}
+            isDeveloper={isDeveloper}
             focusBusinessId={
               todoFocus?.tab === "Merchants" ? todoFocus.targetId : null
             }
@@ -5339,6 +5383,7 @@ function UsersContent({
                 <th>Email</th>
                 <th>Phone</th>
                 <th>Signed in</th>
+                <th>Signed up from</th>
                 <th>Verified</th>
                 <th>Joined</th>
                 {canManage && <th>Password</th>}
@@ -5374,6 +5419,9 @@ function UsersContent({
                   <td className="whitespace-nowrap">{user.phone || "—"}</td>
                   <td className="whitespace-nowrap text-slate-600">
                     {user.authProvider || "Email"}
+                  </td>
+                  <td className="whitespace-nowrap text-xs text-slate-600">
+                    {signupClientLabel(user.signupClient)}
                   </td>
                   <td>
                     <div className="flex flex-wrap gap-1">
@@ -5446,7 +5494,7 @@ function UsersContent({
               ))}
               {filteredUsers.length === 0 && (
                 <tr>
-                  <td colSpan={canManage ? 8 : 7} className="admin-empty">
+                  <td colSpan={canManage ? 9 : 8} className="admin-empty">
                     {users.length === 0
                       ? "No users found"
                       : "No users match your search"}
@@ -5471,12 +5519,30 @@ function UsersContent({
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-4" onClick={() => setSelectedUser(null)}>
           <div className="user-detail-modal admin-card w-full max-w-md max-h-[90vh] overflow-auto p-5" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">User</p>
-                <h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedUser.fullName || "Unnamed"}</h2>
+              <div className="flex items-start gap-3 min-w-0">
+                <PersonFace name={selectedUser.fullName || "?"} photoUrl={selectedUser.avatarUrl} size={56} />
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">User</p>
+                  <h2 className="mt-1 text-lg font-semibold text-slate-900 truncate">{selectedUser.fullName || "Unnamed"}</h2>
+                  <p className="mt-1 text-xs text-slate-500">{signupClientLabel(selectedUser.signupClient)}</p>
+                </div>
               </div>
-              <button type="button" className="text-sm text-slate-500" onClick={() => setSelectedUser(null)}>Close</button>
+              <button type="button" className="text-sm text-slate-500 shrink-0" onClick={() => setSelectedUser(null)}>Close</button>
             </div>
+            {selectedUser.avatarUrl ? (
+              <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedUser.avatarUrl}
+                  alt={selectedUser.fullName || "User photo"}
+                  className="mx-auto max-h-56 w-full object-cover"
+                />
+              </div>
+            ) : (
+              <p className="mt-4 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
+                No profile photo uploaded
+              </p>
+            )}
             <dl className="mt-4 space-y-2 text-sm">
               {(
                 [
@@ -5484,6 +5550,7 @@ function UsersContent({
                   ["Email", selectedUser.email || "—"],
                   ["Phone", selectedUser.phone || "—"],
                   ["Signed in with", selectedUser.authProvider || "Email"],
+                  ["Signed up from", signupClientLabel(selectedUser.signupClient)],
                   ["Email verified", selectedUser.emailVerified ? "Yes" : "No"],
                   ["Phone verified", selectedUser.phoneVerified ? "Yes" : "No"],
                   ["Joined", selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleString() : "—"],
@@ -5738,6 +5805,7 @@ function MerchantsContent({
   uploadProgress,
   setUploadProgress,
   canViewFinancialData,
+  isDeveloper = false,
   focusBusinessId = null,
 }: {
   activeMerchants: Merchant[];
@@ -5754,6 +5822,7 @@ function MerchantsContent({
     SetStateAction<{ current: number; total: number } | null>
   >;
   canViewFinancialData: boolean;
+  isDeveloper?: boolean;
   focusBusinessId?: string | null;
 }) {
   const [merchantTab, setMerchantTab] = useState<"Active" | "Pending" | "Ignored">(
@@ -6448,6 +6517,43 @@ function MerchantsContent({
     );
   };
 
+  const toggleMerchantTwoFactor = async (id: string, enabled: boolean) => {
+    if (!isDeveloper) {
+      toast("Only a developer admin can change merchant 2FA.", "error");
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("Business")
+      .update({ twoFactorEnabled: enabled, updatedAt: new Date().toISOString() })
+      .eq("id", id);
+
+    if (error) {
+      toast("Could not update 2FA: " + error.message, "error");
+      return;
+    }
+
+    if (selectedBusiness && selectedBusiness.id === id) {
+      setSelectedBusiness((prev) =>
+        prev ? { ...prev, twoFactorEnabled: enabled } : prev,
+      );
+    }
+    setActiveMerchants((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, twoFactorEnabled: enabled } : m)),
+    );
+    await logMerchantAudit({
+      merchantId: id,
+      actor: adminSession,
+      action: "sign_in.two_factor_changed",
+      summary: enabled ? "Enabled merchant 2FA" : "Disabled merchant 2FA",
+      changes: diffAuditChanges(
+        { twoFactorEnabled: !enabled },
+        { twoFactorEnabled: enabled },
+      ),
+    });
+    toast(enabled ? "Merchant 2FA turned on" : "Merchant 2FA turned off", "success", "15m");
+  };
+
   const clearBusinessKyb = async (id: string) => {
     if (!canManage) return;
     if (
@@ -6990,6 +7096,7 @@ function MerchantsContent({
                   <th>Category</th>
                   <th>Status</th>
                   <th>Origin</th>
+                  {isDeveloper ? <th>2FA</th> : null}
                   <th>Listed</th>
                   {canViewFinancialData && <th>Plan</th>}
                   {canViewFinancialData && <th>Valid until</th>}
@@ -7062,7 +7169,23 @@ function MerchantsContent({
                           {merchant.status || "Active"}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap text-xs text-slate-600">{onboardSourceLabel(merchant.onboardSource)}</td>
+                      <td className="whitespace-nowrap text-xs text-slate-600">
+                        <div>{onboardSourceLabel(merchant.onboardSource)}</div>
+                        <div className="text-[10px] text-slate-400">{signupClientLabel(merchant.signupClient)}</div>
+                      </td>
+                      {isDeveloper ? (
+                        <td className="whitespace-nowrap text-xs">
+                          <span
+                            className={`admin-badge ${
+                              merchant.twoFactorEnabled
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-slate-200 bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {merchant.twoFactorEnabled ? "2FA on" : "2FA off"}
+                          </span>
+                        </td>
+                      ) : null}
                       <td className="whitespace-nowrap tabular-nums text-slate-600">{shortDate(merchant.createdAt)}</td>
                       {canViewFinancialData ? (
                         <>
@@ -7228,7 +7351,10 @@ function MerchantsContent({
                     </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
-                    <td className="whitespace-nowrap text-xs text-slate-600">{onboardSourceLabel(req.onboardSource)}</td>
+                    <td className="whitespace-nowrap text-xs text-slate-600">
+                      <div>{onboardSourceLabel(req.onboardSource)}</div>
+                      <div className="text-[10px] text-slate-400">{signupClientLabel(req.signupClient)}</div>
+                    </td>
                     <td className="whitespace-nowrap tabular-nums text-slate-600">{req.date}</td>
                     <td className="whitespace-nowrap text-xs text-amber-700">{waitingLabel(req.createdAt) || "Just now"}</td>
                     <td className="text-right">
@@ -7384,6 +7510,7 @@ function MerchantsContent({
           categories={categories}
           canManage={canManage}
           canViewFinancialData={canViewFinancialData}
+          isDeveloper={isDeveloper}
           isUploading={isUploading}
           uploadProgress={uploadProgress}
           setIsUploading={setIsUploading}
@@ -7426,6 +7553,7 @@ function MerchantsContent({
               date: "",
               registrationNumber: selectedBusiness.registrationNumber || null,
               onboardSource: normalizeOnboardSource(selectedBusiness.onboardSource),
+              signupClient: readSignupClient(selectedBusiness),
               createdAt: selectedBusiness.createdAt || null,
               holdReason: selectedBusiness.listingHoldReason || null,
               holdAt: selectedBusiness.listingHoldAt || null,
@@ -7459,6 +7587,9 @@ function MerchantsContent({
               selectedBusiness.id,
               selectedBusiness.isFinderBVerified,
             )
+          }
+          onToggleTwoFactor={(enabled) =>
+            toggleMerchantTwoFactor(selectedBusiness.id, enabled)
           }
           onImageUpload={handleBusinessImageUpload}
           onDeleteImage={handleDeleteBusinessImage}

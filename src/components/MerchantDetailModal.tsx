@@ -43,6 +43,7 @@ import {
   CategorySubcategoryPicker,
 } from "./CategorySubcategoryPicker";
 import { onboardSourceLabel, readOnboardSource } from "../lib/onboardSource";
+import { signupClientLabel, readSignupClient } from "../lib/signupClient";
 import MerchantBadgePanel from "./MerchantBadgePanel";
 
 export type MerchantBusinessRecord = {
@@ -129,6 +130,8 @@ export type MerchantBusinessRecord = {
   reviewReply: unknown;
   password?: string | null;
   onboardSource?: string | null;
+  signupClient?: string | null;
+  twoFactorEnabled?: boolean | null;
   listingHoldReason?: string | null;
 };
 
@@ -137,6 +140,7 @@ type MerchantDetailModalProps = {
   categories: CategoryRef[];
   canManage: boolean;
   canViewFinancialData: boolean;
+  isDeveloper?: boolean;
   isUploading: string | null;
   uploadProgress?: { current: number; total: number } | null;
   onClose: () => void;
@@ -149,6 +153,7 @@ type MerchantDetailModalProps = {
   onSnooze: () => void;
   onToggleStatus: () => void;
   onToggleFinderBVerified: () => void;
+  onToggleTwoFactor?: (enabled: boolean) => Promise<void>;
   onClearKyb: () => Promise<void>;
   onImageUpload: (files: File[]) => Promise<void>;
   onDeleteImage: (url: string) => Promise<void>;
@@ -919,6 +924,7 @@ export default function MerchantDetailModal({
   categories,
   canManage,
   canViewFinancialData,
+  isDeveloper = false,
   isUploading,
   uploadProgress,
   onClose,
@@ -931,6 +937,7 @@ export default function MerchantDetailModal({
   onSnooze,
   onToggleStatus,
   onToggleFinderBVerified,
+  onToggleTwoFactor,
   onClearKyb,
   onImageUpload,
   onDeleteImage,
@@ -943,6 +950,7 @@ export default function MerchantDetailModal({
 }: MerchantDetailModalProps) {
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<TabId>("overview");
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingPlan, setIsSavingPlan] = useState(false);
@@ -1385,6 +1393,12 @@ export default function MerchantDetailModal({
                         ? planLabel(display.selectedPlan, display.billingCycle)
                         : "",
                       onboardSourceLabel(readOnboardSource(display) ?? display.onboardSource),
+                      signupClientLabel(readSignupClient(display) ?? display.signupClient),
+                      isDeveloper
+                        ? display.twoFactorEnabled
+                          ? "2FA on"
+                          : "2FA off"
+                        : "",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -1491,6 +1505,35 @@ export default function MerchantDetailModal({
                     )}
                   </div>
                 )}
+
+                {isDeveloper ? (
+                  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-medium text-slate-900">
+                        Merchant 2FA
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Developer only. Turns password login two-factor on or off for this merchant.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={twoFactorBusy || !onToggleTwoFactor}
+                      onClick={() => {
+                        if (!onToggleTwoFactor || twoFactorBusy) return;
+                        const next = !Boolean(display.twoFactorEnabled);
+                        setTwoFactorBusy(true);
+                        void onToggleTwoFactor(next).finally(() => setTwoFactorBusy(false));
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${display.twoFactorEnabled ? "bg-emerald-500" : "bg-slate-300"}`}
+                      aria-label={display.twoFactorEnabled ? "Turn off 2FA" : "Turn on 2FA"}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white transition ${display.twoFactorEnabled ? "translate-x-5" : "translate-x-0"}`}
+                      />
+                    </button>
+                  </div>
+                ) : null}
 
                 <MerchantBadgePanel businessId={display.id} canManage={canManage} mode="summary" />
 
@@ -1635,6 +1678,20 @@ export default function MerchantDetailModal({
                       label="Updated"
                       value={formatDateTimeInr(display.updatedAt)}
                     />
+                    <Row
+                      label="Origin"
+                      value={onboardSourceLabel(readOnboardSource(display) ?? display.onboardSource)}
+                    />
+                    <Row
+                      label="Signed up from"
+                      value={signupClientLabel(readSignupClient(display) ?? display.signupClient)}
+                    />
+                    {isDeveloper ? (
+                      <Row
+                        label="2FA"
+                        value={display.twoFactorEnabled ? "On" : "Off"}
+                      />
+                    ) : null}
                   </Section>
                 </div>
 
