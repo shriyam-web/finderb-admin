@@ -6579,11 +6579,23 @@ function MerchantsContent({
       kycLegalName: null,
       kycVerifiedAt: null,
       kycReferenceId: null,
+      kycHoldReason: null,
+      kycDirectorDin: null,
       panMasked: null,
+      panHash: null,
       udyamNumber: null,
+      cinNumber: null,
       gstin: null,
       gstLegalName: null,
       gstStatus: null,
+      gstCity: null,
+      gstState: null,
+      ownerKycStatus: null,
+      ownerKycName: null,
+      ownerKycDob: null,
+      ownerKycVerifiedAt: null,
+      ownerKycReferenceId: null,
+      ownerKycVerificationId: null,
     };
     const supabase = createClient();
     const { error } = await supabase.from("Business").update(cleared).eq("id", id);
