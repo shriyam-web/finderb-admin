@@ -92,8 +92,11 @@ export type MerchantBusinessRecord = {
   ownerKycDob?: string | null;
   ownerKycVerifiedAt?: string | null;
   ownerKycReferenceId?: string | null;
+  ownerKycVerificationId?: string | null;
   kycDirectorDin?: string | null;
   kycHoldReason?: string | null;
+  gstCity?: string | null;
+  gstState?: string | null;
   hasVerifiedBadge: boolean;
   paymentStatus: string;
   paymentId: string | null;
@@ -190,13 +193,23 @@ const TABS: { id: TabId; label: string }[] = [
 function entityTypeLabel(value?: string | null): string {
   const id = String(value || "").trim().toLowerCase();
   const labels: Record<string, string> = {
-    proprietorship: "Sole proprietorship / Individual",
-    partnership: "Partnership firm",
+    proprietorship: "Sole proprietorship",
+    partnership: "Partnership",
     llp: "LLP",
     company: "Private / Public limited company",
-    other: "Other",
+    other: "Other (trust / society / HUF)",
   };
   return labels[id] || (value?.trim() ? value : "—");
+}
+
+function verifyPathLabel(entityType?: string | null): string {
+  const id = String(entityType || "").trim().toLowerCase();
+  if (id === "proprietorship") return "proprietor_id (PAN / Udyam)";
+  if (id === "company") return "company_cin (CIN + director DOB)";
+  if (id === "partnership" || id === "llp" || id === "other") {
+    return "entity_id (entity PAN / GSTIN)";
+  }
+  return "—";
 }
 
 function kycStatusLabel(business: MerchantBusinessRecord): string {
@@ -209,9 +222,11 @@ function kycStatusLabel(business: MerchantBusinessRecord): string {
           ? "CIN"
           : business.kycMethod === "pan"
             ? "PAN"
-            : business.kycMethod === "admin"
-              ? "Admin"
-              : "Cashfree";
+            : business.kycMethod === "gstin"
+              ? "GSTIN"
+              : business.kycMethod === "admin"
+                ? "Admin"
+                : "Cashfree";
     return `Verified with ${via}`;
   }
   if (status === "pending_review") return "Pending FinderB review";
@@ -2115,6 +2130,7 @@ export default function MerchantDetailModal({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                   <Section title="Identity on listing">
                     <Row label="Business type" value={entityTypeLabel(display.entityType)} />
+                    <Row label="Verify path" value={verifyPathLabel(display.entityType)} />
                     <Row label="Legal business name" value={display.businessName} />
                     <Row label="Owner name" value={display.owner_name || display.fullName} />
                     <Row label="Display name" value={display.displayName} />
@@ -2150,6 +2166,11 @@ export default function MerchantDetailModal({
                     <Row
                       label="Owner DigiLocker ref"
                       value={display.ownerKycReferenceId}
+                      mono
+                    />
+                    <Row
+                      label="Owner verification ID"
+                      value={display.ownerKycVerificationId || "—"}
                       mono
                     />
                   </Section>
@@ -2235,7 +2256,8 @@ export default function MerchantDetailModal({
                             {isClearingKyb ? "Removing…" : "Remove verification and public tick"}
                           </button>
                           <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                            The owner can submit PAN or Udyam again from the website or the app.
+                            The owner can run DigiLocker and business ID checks again from the
+                            website or the app (PAN / Udyam / CIN / GSTIN by business type).
                           </p>
                         </div>
                       </div>
@@ -2245,8 +2267,12 @@ export default function MerchantDetailModal({
                     <Row label="GSTIN" value={display.gstin} mono />
                     <Row label="GST legal name" value={display.gstLegalName} />
                     <Row label="GST status" value={display.gstStatus} />
+                    <Row label="GST city" value={display.gstCity || "—"} />
+                    <Row label="GST state" value={display.gstState || "—"} />
                     <p className="px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-                      GSTIN does not turn the tick on by itself. PAN or Udyam does.
+                      For proprietorship, GSTIN alone does not grant the tick (PAN/Udyam does). For
+                      partnership / LLP / other, a matching entity GSTIN can grant the tick after
+                      DigiLocker. For companies, CIN grants the tick; GSTIN is optional.
                     </p>
                   </Section>
                 </div>

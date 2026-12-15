@@ -450,6 +450,9 @@ interface BusinessData {
   kycDirectorDin?: string | null;
   ownerKycVerifiedAt?: string | null;
   ownerKycReferenceId?: string | null;
+  ownerKycVerificationId?: string | null;
+  gstCity?: string | null;
+  gstState?: string | null;
   kycHoldReason?: string | null;
   hasVerifiedBadge: boolean;
   paymentStatus: string;
