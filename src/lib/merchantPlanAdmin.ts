@@ -8,24 +8,83 @@ export type MerchantPlanPreset = {
   paymentStatus: "completed" | "pending" | "failed";
 };
 
+export type PlanPresetId =
+  | "starter"
+  | "growth_monthly"
+  | "growth_annual"
+  | "pro_monthly"
+  | "pro_annual"
+  | "priority_plus_monthly"
+  | "priority_plus_annual";
+
+export type PlanPresetBreakdown = Record<PlanPresetId, number>;
+
+export function createEmptyPlanPresetBreakdown(): PlanPresetBreakdown {
+  return {
+    starter: 0,
+    growth_monthly: 0,
+    growth_annual: 0,
+    pro_monthly: 0,
+    pro_annual: 0,
+    priority_plus_monthly: 0,
+    priority_plus_annual: 0,
+  };
+}
+
 export const MERCHANT_PLAN_PRESETS: MerchantPlanPreset[] = [
   { id: "starter", label: "Starter", selectedPlan: "free", billingCycle: "monthly", paymentStatus: "pending" },
   { id: "growth_monthly", label: "Growth — Monthly", selectedPlan: "growth", billingCycle: "monthly", paymentStatus: "completed" },
+  { id: "growth_annual", label: "Growth — Annual", selectedPlan: "growth", billingCycle: "annual", paymentStatus: "completed" },
+  { id: "pro_monthly", label: "Pro — Monthly", selectedPlan: "pro", billingCycle: "monthly", paymentStatus: "completed" },
   { id: "pro_annual", label: "Pro — Annual", selectedPlan: "pro", billingCycle: "annual", paymentStatus: "completed" },
+  {
+    id: "priority_plus_monthly",
+    label: "Priority Plus — Monthly",
+    selectedPlan: "priority_plus",
+    billingCycle: "monthly",
+    paymentStatus: "completed",
+  },
+  {
+    id: "priority_plus_annual",
+    label: "Priority Plus — Annual",
+    selectedPlan: "priority_plus",
+    billingCycle: "annual",
+    paymentStatus: "completed",
+  },
 ];
 
+type PaidPlanId = "growth" | "pro" | "priority_plus";
+
 /**
- * Map stored plan fields → preset id.
- * Paid plans are distinguished by billing cycle (same rule as planLabel):
- * annual → Pro — Annual, otherwise → Growth — Monthly.
- * Do not key off selectedPlan === "pro" alone — many Growth clients still store "pro".
+ * Normalize stored Business.selectedPlan + billingCycle to a catalog plan id.
+ * Legacy rows used selectedPlan=`pro` for Growth (monthly) and Pro (annual).
  */
-export function resolvePlanPresetId(selectedPlan: string, billingCycle: string): string {
-  const plan = (selectedPlan || "free").toLowerCase();
-  const cycle = (billingCycle || "monthly").toLowerCase();
-  if (plan === "free" || plan === "starter") return "starter";
-  if (cycle === "annual") return "pro_annual";
-  return "growth_monthly";
+export function normalizePaidPlanId(
+  selectedPlan?: string | null,
+  billingCycle?: string | null,
+): PaidPlanId | null {
+  const plan = String(selectedPlan || "").toLowerCase().trim();
+  const cycle = String(billingCycle || "").toLowerCase().trim();
+  if (plan === "free" || plan === "starter" || !plan) return null;
+  if (plan === "priority_plus" || plan === "priority-plus" || plan === "priorityplus") {
+    return "priority_plus";
+  }
+  if (plan === "growth") return "growth";
+  if (plan === "pro") {
+    if (cycle === "monthly") return "growth";
+    return "pro";
+  }
+  return null;
+}
+
+/** Map stored plan fields → preset id. */
+export function resolvePlanPresetId(selectedPlan: string, billingCycle: string): PlanPresetId {
+  const paid = normalizePaidPlanId(selectedPlan, billingCycle);
+  if (!paid) return "starter";
+  const cycle = (billingCycle || "monthly").toLowerCase() === "annual" ? "annual" : "monthly";
+  const id = `${paid}_${cycle}` as PlanPresetId;
+  if (id in createEmptyPlanPresetBreakdown()) return id;
+  return cycle === "annual" ? "pro_annual" : "growth_monthly";
 }
 
 export function toDateInputValue(value: string | null | undefined): string {

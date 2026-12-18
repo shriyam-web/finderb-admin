@@ -1,11 +1,82 @@
 export const SITE_CONFIG_ID = "finderb";
 
+export type PaidPlanId = "growth" | "pro" | "priority_plus";
+
+export type PricingPlanForm = {
+  id: PaidPlanId;
+  name: string;
+  badge: string;
+  tagline: string;
+  cta: string;
+  enabled: boolean;
+  sortOrder: number;
+  accent: "blue" | "green" | "purple";
+  features: string[];
+  monthly: { offerInr: number; retailInr: number };
+  annual: { offerInr: number; retailInr: number };
+};
+
+const DEFAULT_PLAN_FEATURES = [
+  "Premium business listing with rich profile",
+  "Verified partner badge on your profile",
+  "Priority placement in local search",
+  "Lead center with customer contact details",
+  "Advanced analytics & performance insights",
+  "Unlimited photo gallery",
+  "SMS & email lead notifications",
+  "Direct customer chat",
+  "24/7 priority merchant support",
+];
+
+export const DEFAULT_PRICING_PLANS: PricingPlanForm[] = [
+  {
+    id: "growth",
+    name: "Growth",
+    badge: "ESSENTIAL",
+    tagline: "Full power, pay as you grow",
+    cta: "Get Growth",
+    enabled: true,
+    sortOrder: 1,
+    accent: "blue",
+    features: [...DEFAULT_PLAN_FEATURES],
+    monthly: { offerInr: 999, retailInr: 2000 },
+    annual: { offerInr: 7188, retailInr: 24000 },
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    badge: "MOST POPULAR",
+    tagline: "Our best rate — built for serious growth",
+    cta: "Go Pro",
+    enabled: true,
+    sortOrder: 2,
+    accent: "green",
+    features: [...DEFAULT_PLAN_FEATURES],
+    monthly: { offerInr: 1499, retailInr: 3500 },
+    annual: { offerInr: 11988, retailInr: 42000 },
+  },
+  {
+    id: "priority_plus",
+    name: "Priority Plus",
+    badge: "FLAGSHIP",
+    tagline: "Maximum visibility for ambitious brands",
+    cta: "Get Priority Plus",
+    enabled: true,
+    sortOrder: 3,
+    accent: "purple",
+    features: [...DEFAULT_PLAN_FEATURES],
+    monthly: { offerInr: 2999, retailInr: 6000 },
+    annual: { offerInr: 21588, retailInr: 72000 },
+  },
+];
+
 export type SiteConfigForm = {
   pricing: {
     growthMonthly: number;
     growthMonthlyRetail: number;
     proAnnual: number;
     proAnnualRetail: number;
+    plans: PricingPlanForm[];
   };
   contact: {
     companyName: string;
@@ -34,12 +105,26 @@ export type SiteConfigForm = {
   };
 };
 
+function mirrorLegacyFields(plans: PricingPlanForm[]) {
+  const growth = plans.find((p) => p.id === "growth") || DEFAULT_PRICING_PLANS[0];
+  const pro = plans.find((p) => p.id === "pro") || DEFAULT_PRICING_PLANS[1];
+  return {
+    growthMonthly: growth.monthly.offerInr,
+    growthMonthlyRetail: growth.monthly.retailInr,
+    proAnnual: pro.annual.offerInr,
+    proAnnualRetail: pro.annual.retailInr,
+  };
+}
+
 export const DEFAULT_SITE_CONFIG_FORM: SiteConfigForm = {
   pricing: {
-    growthMonthly: 499,
-    growthMonthlyRetail: 2999,
-    proAnnual: 3588,
-    proAnnualRetail: 35988,
+    ...mirrorLegacyFields(DEFAULT_PRICING_PLANS),
+    plans: DEFAULT_PRICING_PLANS.map((plan) => ({
+      ...plan,
+      features: plan.features.slice(),
+      monthly: { ...plan.monthly },
+      annual: { ...plan.annual },
+    })),
   },
   contact: {
     companyName: "MAAGAA Connect Private Limited",
@@ -86,6 +171,114 @@ function flag(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
 }
 
+function featureList(value: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(value)) return fallback.slice();
+  const out: string[] = [];
+  for (const item of value) {
+    const line = String(item ?? "")
+      .trim()
+      .slice(0, 160);
+    if (line) out.push(line);
+  }
+  return out.length ? out.slice(0, 40) : fallback.slice();
+}
+
+function accentOf(value: unknown, fallback: PricingPlanForm["accent"]): PricingPlanForm["accent"] {
+  if (value === "blue" || value === "green" || value === "purple") return value;
+  return fallback;
+}
+
+function pricePoint(
+  raw: unknown,
+  fallback: { offerInr: number; retailInr: number },
+): { offerInr: number; retailInr: number } {
+  const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const offerInr = money(row.offerInr ?? row.offer, fallback.offerInr);
+  const retailInr = money(row.retailInr ?? row.retail, Math.max(fallback.retailInr, offerInr));
+  return { offerInr, retailInr: Math.max(retailInr, offerInr) };
+}
+
+function isPaidPlanId(value: string): value is PaidPlanId {
+  return value === "growth" || value === "pro" || value === "priority_plus";
+}
+
+function parsePlans(
+  raw: unknown,
+  legacy: {
+    growthMonthly: number;
+    growthMonthlyRetail: number;
+    proAnnual: number;
+    proAnnualRetail: number;
+  },
+): PricingPlanForm[] {
+  const defaults = DEFAULT_PRICING_PLANS.map((plan) => {
+    if (plan.id === "growth") {
+      return {
+        ...plan,
+        features: plan.features.slice(),
+        monthly: {
+          offerInr: legacy.growthMonthly || plan.monthly.offerInr,
+          retailInr: legacy.growthMonthlyRetail || plan.monthly.retailInr,
+        },
+        annual: { ...plan.annual },
+      };
+    }
+    if (plan.id === "pro") {
+      return {
+        ...plan,
+        features: plan.features.slice(),
+        monthly: { ...plan.monthly },
+        annual: {
+          offerInr: legacy.proAnnual || plan.annual.offerInr,
+          retailInr: legacy.proAnnualRetail || plan.annual.retailInr,
+        },
+      };
+    }
+    return {
+      ...plan,
+      features: plan.features.slice(),
+      monthly: { ...plan.monthly },
+      annual: { ...plan.annual },
+    };
+  });
+
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return defaults;
+  }
+
+  const byId = new Map<PaidPlanId, PricingPlanForm>();
+  for (const def of defaults) byId.set(def.id, def);
+
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const idRaw = String(row.id || "")
+      .toLowerCase()
+      .trim()
+      .replace(/-/g, "_");
+    if (!isPaidPlanId(idRaw)) continue;
+    const base = byId.get(idRaw) || defaults.find((p) => p.id === idRaw)!;
+    byId.set(idRaw, {
+      id: idRaw,
+      name: text(row.name, base.name, 40),
+      badge: text(row.badge, base.badge, 32).toUpperCase(),
+      tagline: text(row.tagline, base.tagline, 120),
+      cta: text(row.cta, base.cta, 40),
+      enabled: flag(row.enabled, base.enabled),
+      sortOrder: Math.max(
+        0,
+        Math.min(99, Math.round(Number(row.sortOrder ?? base.sortOrder)) || base.sortOrder),
+      ),
+      accent: accentOf(row.accent, base.accent),
+      features: featureList(row.features, base.features),
+      monthly: pricePoint(row.monthly, base.monthly),
+      annual: pricePoint(row.annual, base.annual),
+    });
+  }
+
+  return Array.from(byId.values()).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
 export function parseMediaProvider(value: unknown): "cloudinary" | "s3" {
   return value === "s3" ? "s3" : "cloudinary";
 }
@@ -128,12 +321,20 @@ export function parseSiteConfigForm(raw: unknown): SiteConfigForm {
   const features = (row.features && typeof row.features === "object" ? row.features : {}) as Record<string, unknown>;
   const media = (row.media && typeof row.media === "object" ? row.media : {}) as Record<string, unknown>;
   const base = DEFAULT_SITE_CONFIG_FORM;
+
+  const legacy = {
+    growthMonthly: money(pricing.growthMonthly, base.pricing.growthMonthly),
+    growthMonthlyRetail: money(pricing.growthMonthlyRetail, base.pricing.growthMonthlyRetail),
+    proAnnual: money(pricing.proAnnual, base.pricing.proAnnual),
+    proAnnualRetail: money(pricing.proAnnualRetail, base.pricing.proAnnualRetail),
+  };
+  const plans = parsePlans(pricing.plans, legacy);
+  const mirrors = mirrorLegacyFields(plans);
+
   return {
     pricing: {
-      growthMonthly: money(pricing.growthMonthly, base.pricing.growthMonthly),
-      growthMonthlyRetail: money(pricing.growthMonthlyRetail, base.pricing.growthMonthlyRetail),
-      proAnnual: money(pricing.proAnnual, base.pricing.proAnnual),
-      proAnnualRetail: money(pricing.proAnnualRetail, base.pricing.proAnnualRetail),
+      ...mirrors,
+      plans,
     },
     contact: {
       companyName: text(contact.companyName, base.contact.companyName),

@@ -836,8 +836,41 @@ export default function AdminUniversalSearch({
                 }),
               );
             };
-            if (pricing.growthMonthly) add("growth", `Growth monthly ₹${pricing.growthMonthly}`, "Plan price", "Plans", ["growth", "monthly", String(pricing.growthMonthlyRetail || "")]);
-            if (pricing.proAnnual) add("pro", `Pro annual ₹${pricing.proAnnual}`, "Plan price", "Plans", ["pro", "annual", String(pricing.proAnnualRetail || "")]);
+            const plans = Array.isArray(pricing.plans) ? pricing.plans : [];
+            for (const row of plans) {
+              if (!row || typeof row !== "object") continue;
+              const plan = row as Record<string, unknown>;
+              const id = String(plan.id || "").trim();
+              const name = String(plan.name || id);
+              const monthly = plan.monthly && typeof plan.monthly === "object" ? (plan.monthly as Record<string, unknown>) : {};
+              const annual = plan.annual && typeof plan.annual === "object" ? (plan.annual as Record<string, unknown>) : {};
+              if (monthly.offerInr) {
+                add(
+                  `${id}-monthly`,
+                  `${name} monthly ₹${monthly.offerInr}`,
+                  "Plan price",
+                  "Plans",
+                  [id, "monthly", String(monthly.retailInr || "")],
+                );
+              }
+              if (annual.offerInr) {
+                add(
+                  `${id}-annual`,
+                  `${name} annual ₹${annual.offerInr}`,
+                  "Plan price",
+                  "Plans",
+                  [id, "annual", String(annual.retailInr || "")],
+                );
+              }
+            }
+            if (!plans.length) {
+              if (pricing.growthMonthly) {
+                add("growth", `Growth monthly ₹${pricing.growthMonthly}`, "Plan price", "Plans", ["growth", "monthly", String(pricing.growthMonthlyRetail || "")]);
+              }
+              if (pricing.proAnnual) {
+                add("pro", `Pro annual ₹${pricing.proAnnual}`, "Plan price", "Plans", ["pro", "annual", String(pricing.proAnnualRetail || "")]);
+              }
+            }
             if (contact.email) add("email", String(contact.email), "Public email", "Contact", [String(contact.companyName || ""), String(contact.brand || "")]);
             if (contact.phone || contact.phoneDisplay) add("phone", String(contact.phoneDisplay || contact.phone), "Public phone", "Contact", [String(contact.phone || "")]);
             if (contact.companyName) add("company", String(contact.companyName), "Company", "Contact", [String(contact.addressLine1 || ""), String(contact.addressLine2 || ""), String(contact.pincode || "")]);

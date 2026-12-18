@@ -79,10 +79,11 @@ assert.equal(
   null,
 );
 
-assert.equal(matchesPlanFilter("Starter", "monthly", "starter"), true);
-assert.equal(matchesPlanFilter("Growth — Monthly", "monthly", "starter"), false);
-assert.equal(matchesPlanFilter("Growth — Monthly", "annual", "pro_annual"), true);
-assert.equal(matchesPlanFilter("Starter", "monthly", "all"), true);
+assert.equal(matchesPlanFilter("free", "monthly", "starter"), true);
+assert.equal(matchesPlanFilter("growth", "monthly", "starter"), false);
+assert.equal(matchesPlanFilter("pro", "annual", "pro_annual"), true);
+assert.equal(matchesPlanFilter("pro", "monthly", "growth_monthly"), true);
+assert.equal(matchesPlanFilter("free", "monthly", "all"), true);
 
 const clock = new Date("2026-06-15T12:00:00+05:30");
 assert.equal(matchesDateFilter("not-a-date", "7d", clock), false);

@@ -1,7 +1,8 @@
+import { resolvePlanPresetId, type PlanPresetId } from "./merchantPlanAdmin";
 import { daysUntilExpiry, istRangeStart, paymentInRange } from "./paymentUtils";
 import { parseFinderbTimestamp } from "./formatDateTime";
 
-export type PlanFilter = "all" | "starter" | "growth_monthly" | "pro_annual";
+export type PlanFilter = "all" | PlanPresetId;
 export type DateFilter =
   | "all"
   | "today"
@@ -14,17 +15,12 @@ export type DateFilter =
 export type ExpiryFilter = "all" | "expiring_7d" | "expiring_30d" | "expired";
 
 export function matchesPlanFilter(
-  planName: string,
+  plan: string,
   billingCycle: string,
   filter: PlanFilter,
 ): boolean {
   if (filter === "all") return true;
-  if (filter === "starter") return planName === "Starter";
-  if (filter === "pro_annual") return billingCycle === "annual";
-  return (
-    planName === "Growth — Monthly" ||
-    (billingCycle === "monthly" && planName !== "Starter")
-  );
+  return resolvePlanPresetId(plan, billingCycle) === filter;
 }
 
 export function matchesDateFilter(

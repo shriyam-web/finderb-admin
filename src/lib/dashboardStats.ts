@@ -2,6 +2,11 @@ import { readOnboardSource } from "./onboardSource";
 import { parseFinderbTimestamp } from "./formatDateTime";
 import { isCategoryLeadSource, isProfileLeadSource } from "./leadBadges";
 import {
+  createEmptyPlanPresetBreakdown,
+  resolvePlanPresetId,
+  type PlanPresetBreakdown,
+} from "./merchantPlanAdmin";
+import {
   buildSubscriptionFromBusiness,
   computePaymentAnalytics,
   formatAmountInr,
@@ -72,7 +77,7 @@ export type DashboardStats = {
     mtdRevenueDisplay: string;
     successRate: number;
   };
-  plans: { starter: number; growthMonthly: number; proAnnual: number };
+  plans: PlanPresetBreakdown;
   content: { categories: number; blogs: number; jobs: number };
   weekSignups: { users: number; merchants: number; leads: number; total: number };
   onboarding: {
@@ -107,15 +112,10 @@ export function computeDashboardStats(input: {
   const paymentAnalytics = computePaymentAnalytics(payments, subscriptions);
   const totalAttempts = paymentAnalytics.completedCount + paymentAnalytics.pendingCount + paymentAnalytics.failedCount;
 
-  let starter = 0;
-  let growthMonthly = 0;
-  let proAnnual = 0;
+  const plans = createEmptyPlanPresetBreakdown();
   for (const m of input.activeMerchants) {
-    const plan = (m.selectedPlan || "free").toLowerCase();
-    const cycle = (m.billingCycle || "monthly").toLowerCase();
-    if (plan === "free" || plan === "starter") starter += 1;
-    else if (cycle === "annual") proAnnual += 1;
-    else growthMonthly += 1;
+    const bucket = resolvePlanPresetId(m.selectedPlan || "free", m.billingCycle || "monthly");
+    plans[bucket] += 1;
   }
 
   const weekNewUsers = countSince(input.users, (u) => u.createdAt, 7);
@@ -181,7 +181,7 @@ export function computeDashboardStats(input: {
       mtdRevenueDisplay: formatAmountInr(paymentAnalytics.mtdRevenuePaise),
       successRate: totalAttempts ? Math.round((paymentAnalytics.completedCount / totalAttempts) * 100) : 0,
     },
-    plans: { starter, growthMonthly, proAnnual },
+    plans,
     content: {
       categories: input.categoriesCount,
       blogs: input.blogsCount,

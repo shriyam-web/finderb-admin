@@ -31,6 +31,7 @@ import {
   planLabel,
   resolvePlanPresetId,
   toDateInputValue,
+  type PlanPresetId,
 } from "../lib/merchantPlanAdmin";
 import { getBusinessProfileUrl } from "../lib/site";
 import { isPlaceholderEmail } from "../lib/placeholderEmail";
@@ -1011,7 +1012,7 @@ export default function MerchantDetailModal({
   const [planExpiresInput, setPlanExpiresInput] = useState(
     toDateInputValue(business.planExpiresAt),
   );
-  const [planPresetId, setPlanPresetId] = useState(
+  const [planPresetId, setPlanPresetId] = useState<PlanPresetId>(
     resolvePlanPresetId(business.selectedPlan, business.billingCycle),
   );
   const [paymentTrail, setPaymentTrail] = useState<
@@ -2424,7 +2425,7 @@ export default function MerchantDetailModal({
                     <div className="px-3 py-3 flex flex-col sm:flex-row sm:items-center gap-2">
                       <select
                         value={planPresetId}
-                        onChange={(e) => setPlanPresetId(e.target.value)}
+                        onChange={(e) => setPlanPresetId(e.target.value as PlanPresetId)}
                         className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/15 focus:border-teal-500/40"
                       >
                         {MERCHANT_PLAN_PRESETS.map((preset) => (

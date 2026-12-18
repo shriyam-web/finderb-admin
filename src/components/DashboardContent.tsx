@@ -956,22 +956,30 @@ export default function DashboardContent({
             <p className="admin-card-description mb-3">
               Active partner subscriptions
             </p>
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
               {[
-                {
-                  label: "Starter",
-                  count: stats.plans.starter,
-                  color: "bg-slate-400",
-                },
+                { label: "Starter", count: stats.plans.starter, color: "bg-slate-400" },
                 {
                   label: "Growth — Monthly",
-                  count: stats.plans.growthMonthly,
+                  count: stats.plans.growth_monthly,
                   color: "bg-orange-600",
                 },
                 {
-                  label: "Pro — Annual",
-                  count: stats.plans.proAnnual,
-                  color: "bg-slate-600",
+                  label: "Growth — Annual",
+                  count: stats.plans.growth_annual,
+                  color: "bg-orange-500",
+                },
+                { label: "Pro — Monthly", count: stats.plans.pro_monthly, color: "bg-slate-600" },
+                { label: "Pro — Annual", count: stats.plans.pro_annual, color: "bg-slate-700" },
+                {
+                  label: "Priority Plus — Monthly",
+                  count: stats.plans.priority_plus_monthly,
+                  color: "bg-violet-600",
+                },
+                {
+                  label: "Priority Plus — Annual",
+                  count: stats.plans.priority_plus_annual,
+                  color: "bg-violet-500",
                 },
               ].map((plan) => {
                 const pct = stats.merchants.total

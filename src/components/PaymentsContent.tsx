@@ -59,7 +59,9 @@ import {
   matchesDateFilter,
   matchesExpiryFilter,
   matchesPlanFilter,
+  type PlanFilter,
 } from "../lib/paymentFilters";
+import { MERCHANT_PLAN_PRESETS } from "../lib/merchantPlanAdmin";
 import AdminBarChart from "./AdminBarChart";
 
 type BusinessPaymentRow = {
@@ -91,7 +93,6 @@ type SubViewMode = "grid" | "table";
 type TxnSort = "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
 type StatusFilter = "all" | "completed" | "pending" | "failed" | "cancelled" | "attempted";
 type BillingFilter = "all" | "monthly" | "annual";
-type PlanFilter = "all" | "starter" | "growth_monthly" | "pro_annual";
 type TypeFilter =
   "all" | "one_time" | "subscription_auth" | "subscription_renewal";
 type DateFilter =
@@ -111,9 +112,7 @@ type LifecycleFilter = "all" | SubscriptionLifecycle;
 
 const PLAN_OPTIONS: { value: PlanFilter; label: string }[] = [
   { value: "all", label: "All plans" },
-  { value: "starter", label: "Starter" },
-  { value: "growth_monthly", label: "Growth — Monthly" },
-  { value: "pro_annual", label: "Pro — Annual" },
+  ...MERCHANT_PLAN_PRESETS.map((preset) => ({ value: preset.id as PlanFilter, label: preset.label })),
 ];
 
 function statusBadgeClass(status: string) {
@@ -760,7 +759,7 @@ export default function PaymentsContent({
       if (billingFilter !== "all" && payment.billingCycle !== billingFilter)
         return false;
       if (
-        !matchesPlanFilter(payment.planName, payment.billingCycle, planFilter)
+        !matchesPlanFilter(payment.plan, payment.billingCycle, planFilter)
       )
         return false;
       if (typeFilter !== "all" && payment.paymentType !== typeFilter)
@@ -800,7 +799,7 @@ export default function PaymentsContent({
         return false;
       if (billingFilter !== "all" && sub.billingCycle !== billingFilter)
         return false;
-      if (!matchesPlanFilter(sub.planName, sub.billingCycle, planFilter))
+      if (!matchesPlanFilter(sub.plan, sub.billingCycle, planFilter))
         return false;
       if (!matchesExpiryFilter(sub.planExpiresAt, expiryFilter)) return false;
       if (autoDebitFilter === "enabled" && !sub.autoRenewEnabled) return false;
@@ -1808,27 +1807,23 @@ export default function PaymentsContent({
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Active now by plan
           </h3>
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            {[
-              { label: "Starter", count: analytics.activePlanBreakdown.starter, filter: "starter" as PlanFilter },
-              { label: "Growth", count: analytics.activePlanBreakdown.growthMonthly, filter: "growth_monthly" as PlanFilter },
-              { label: "Pro Annual", count: analytics.activePlanBreakdown.proAnnual, filter: "pro_annual" as PlanFilter },
-            ].map((plan) => (
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {MERCHANT_PLAN_PRESETS.map((preset) => (
               <button
-                key={plan.label}
+                key={preset.id}
                 type="button"
                 onClick={() => {
-                  setPlanFilter(plan.filter);
+                  setPlanFilter(preset.id as PlanFilter);
                   setLifecycleFilter("active");
                   setActiveTab("subscriptions");
                 }}
                 className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-3 text-center hover:border-slate-300 hover:bg-white transition-colors"
               >
                 <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                  {plan.label}
+                  {preset.label}
                 </p>
                 <p className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
-                  {plan.count}
+                  {analytics.activePlanBreakdown[preset.id as keyof typeof analytics.activePlanBreakdown]}
                 </p>
               </button>
             ))}

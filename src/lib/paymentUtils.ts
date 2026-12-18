@@ -1,4 +1,10 @@
 import { FINDERB_TIMEZONE, formatDateTimeInr, parseFinderbTimestamp } from "./formatDateTime";
+import {
+  createEmptyPlanPresetBreakdown,
+  planLabel,
+  resolvePlanPresetId,
+  type PlanPresetBreakdown,
+} from "./merchantPlanAdmin";
 
 /** A started checkout can still be paid for this long. After that, the same attempt is cancelled. */
 export const CHECKOUT_WINDOW_MS = 15 * 60 * 1000;
@@ -90,12 +96,7 @@ export type SubscriptionRecord = {
 };
 
 export function getPlanDisplayName(planId?: string | null, billingCycle?: string | null): string {
-  const normalized = String(planId || "free").toLowerCase();
-  const cycle = billingCycle?.toLowerCase();
-
-  if (normalized === "free" || normalized === "starter") return "Starter";
-  if (cycle === "annual") return "Pro — Annual";
-  return "Growth — Monthly";
+  return planLabel(String(planId || "free"), String(billingCycle || "monthly"));
 }
 
 export function formatAmountInr(amountPaise: number): string {
@@ -355,8 +356,8 @@ export type PaymentAnalytics = {
   annualRevenuePaise: number;
   avgTransactionPaise: number;
   opensCount: number;
-  planBreakdown: { starter: number; growthMonthly: number; proAnnual: number };
-  activePlanBreakdown: { starter: number; growthMonthly: number; proAnnual: number };
+  planBreakdown: PlanPresetBreakdown;
+  activePlanBreakdown: PlanPresetBreakdown;
 };
 
 function daysUntilExpiry(planExpiresAt: string | null, now = Date.now()): number | null {
@@ -488,8 +489,8 @@ export function computePaymentAnalytics(
   let autoDebitActive = 0;
   let expiring7d = 0;
   let expiring30d = 0;
-  const planBreakdown = { starter: 0, growthMonthly: 0, proAnnual: 0 };
-  const activePlanBreakdown = { starter: 0, growthMonthly: 0, proAnnual: 0 };
+  const planBreakdown = createEmptyPlanPresetBreakdown();
+  const activePlanBreakdown = createEmptyPlanPresetBreakdown();
 
   for (const sub of subscriptions) {
     const lifecycle = subscriptionLifecycle(sub, now.getTime());
@@ -507,12 +508,7 @@ export function computePaymentAnalytics(
       } else if (days <= 7) expiring7d += 1;
       else if (days <= 30) expiring30d += 1;
     }
-    const bucket =
-      sub.planName === "Starter"
-        ? "starter"
-        : sub.billingCycle === "annual"
-          ? "proAnnual"
-          : "growthMonthly";
+    const bucket = resolvePlanPresetId(sub.plan, sub.billingCycle);
     planBreakdown[bucket] += 1;
     if (lifecycle === "active") activePlanBreakdown[bucket] += 1;
   }

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import {
   DEFAULT_SITE_CONFIG_FORM,
+  type PaidPlanId,
+  type PricingPlanForm,
   type SiteConfigForm,
 } from "../lib/siteConfigAdmin";
 import AdminActivityLog from "./AdminActivityLog";
@@ -106,6 +108,153 @@ function PricePair({
   );
 }
 
+function mirrorPricingLegacy(plans: PricingPlanForm[]) {
+  const growth = plans.find((p) => p.id === "growth");
+  const pro = plans.find((p) => p.id === "pro");
+  return {
+    growthMonthly: growth?.monthly.offerInr ?? DEFAULT_SITE_CONFIG_FORM.pricing.growthMonthly,
+    growthMonthlyRetail: growth?.monthly.retailInr ?? DEFAULT_SITE_CONFIG_FORM.pricing.growthMonthlyRetail,
+    proAnnual: pro?.annual.offerInr ?? DEFAULT_SITE_CONFIG_FORM.pricing.proAnnual,
+    proAnnualRetail: pro?.annual.retailInr ?? DEFAULT_SITE_CONFIG_FORM.pricing.proAnnualRetail,
+  };
+}
+
+function PlanCyclePrices({
+  title,
+  offer,
+  retail,
+  disabled,
+  onOffer,
+  onRetail,
+}: {
+  title: string;
+  offer: number;
+  retail: number;
+  disabled: boolean;
+  onOffer: (value: string) => void;
+  onRetail: (value: string) => void;
+}) {
+  const off = offPercent(offer, retail);
+  return (
+    <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+      <p className="admin-label mb-3">{title}</p>
+      <PricePair
+        offerLabel="Offer (₹)"
+        offer={offer}
+        retailLabel="MRP (₹)"
+        retail={retail}
+        disabled={disabled}
+        onOffer={onOffer}
+        onRetail={onRetail}
+      />
+      {off != null ? (
+        <p className="admin-card-description mt-2 text-xs">Discount shown on site: {off}%</p>
+      ) : null}
+    </div>
+  );
+}
+
+function PlanEditorCard({
+  plan,
+  disabled,
+  onChange,
+}: {
+  plan: PricingPlanForm;
+  disabled: boolean;
+  onChange: (next: PricingPlanForm) => void;
+}) {
+  const setField = <K extends keyof PricingPlanForm>(key: K, value: PricingPlanForm[K]) => {
+    onChange({ ...plan, [key]: value });
+  };
+  const setCyclePrice = (
+    cycle: "monthly" | "annual",
+    key: "offerInr" | "retailInr",
+    value: string,
+  ) => {
+    const amount = Number(value);
+    onChange({
+      ...plan,
+      [cycle]: {
+        ...plan[cycle],
+        [key]: Number.isFinite(amount) ? amount : 0,
+      },
+    });
+  };
+
+  return (
+    <section className="admin-card min-w-0 p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="admin-card-title">
+            {plan.name}{" "}
+            <span className="text-slate-500 font-normal text-sm">({plan.id.replace(/_/g, " ")})</span>
+          </h2>
+          <p className="admin-card-description">
+            Disabled plans stay visible in admin but cannot be purchased on the website.
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-sm shrink-0">
+          <input
+            type="checkbox"
+            disabled={disabled}
+            checked={plan.enabled}
+            onChange={(event) => setField("enabled", event.target.checked)}
+          />
+          <span className="admin-label">Enabled for checkout</span>
+        </label>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label="Display name" disabled={disabled} value={plan.name} onChange={(value) => setField("name", value)} />
+        <Field label="Badge" disabled={disabled} value={plan.badge} onChange={(value) => setField("badge", value.toUpperCase())} />
+        <Field label="Tagline" disabled={disabled} value={plan.tagline} onChange={(value) => setField("tagline", value)} />
+        <Field
+          label="Sort order"
+          type="number"
+          disabled={disabled}
+          value={String(plan.sortOrder)}
+          onChange={(value) => setField("sortOrder", Number(value) || 0)}
+        />
+      </div>
+      <label className="mt-3 block min-w-0">
+        <span className="admin-label mb-1 block">Features (one per line)</span>
+        <textarea
+          disabled={disabled}
+          rows={6}
+          value={plan.features.join("\n")}
+          onChange={(event) =>
+            setField(
+              "features",
+              event.target.value
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean),
+            )
+          }
+          className="admin-input min-h-[8rem] resize-y disabled:opacity-60"
+        />
+      </label>
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <PlanCyclePrices
+          title="Monthly billing"
+          offer={plan.monthly.offerInr}
+          retail={plan.monthly.retailInr}
+          disabled={disabled}
+          onOffer={(value) => setCyclePrice("monthly", "offerInr", value)}
+          onRetail={(value) => setCyclePrice("monthly", "retailInr", value)}
+        />
+        <PlanCyclePrices
+          title="Annual billing"
+          offer={plan.annual.offerInr}
+          retail={plan.annual.retailInr}
+          disabled={disabled}
+          onOffer={(value) => setCyclePrice("annual", "offerInr", value)}
+          onRetail={(value) => setCyclePrice("annual", "retailInr", value)}
+        />
+      </div>
+    </section>
+  );
+}
+
 export default function SiteConfigurationsContent({ adminId, canManage, focusSection = null }: Props) {
   const [form, setForm] = useState<SiteConfigForm>(DEFAULT_SITE_CONFIG_FORM);
   const [promotionPrices, setPromotionPrices] = useState<PromotionPrice[]>([]);
@@ -171,7 +320,7 @@ export default function SiteConfigurationsContent({ adminId, canManage, focusSec
       if (!body.success) setError(body.error || "Could not save.");
       else {
         setSavedSnapshot(configurationSnapshot(savingForm, savingPrices));
-        setMessage("Saved. The website shows the new contact details within 15 minutes. Phone and the office address appear when their show boxes are checked. A new Growth price applies to the next checkout. Existing mandates and promotion orders keep the price already charged.");
+        setMessage("Saved. The website shows the new contact details within 15 minutes. Phone and the office address appear when their show boxes are checked. New plan prices apply to the next checkout. Existing mandates and promotion orders keep the price already charged.");
       }
     } catch {
       setError("Could not save.");
@@ -180,12 +329,17 @@ export default function SiteConfigurationsContent({ adminId, canManage, focusSec
     }
   };
 
-  const setPrice = (key: keyof SiteConfigForm["pricing"], value: string) => {
-    const amount = Number(value);
-    setForm((current) => ({
-      ...current,
-      pricing: { ...current.pricing, [key]: Number.isFinite(amount) ? amount : 0 },
-    }));
+  const updatePlan = (id: PaidPlanId, next: PricingPlanForm) => {
+    setForm((current) => {
+      const plans = current.pricing.plans.map((plan) => (plan.id === id ? next : plan));
+      return {
+        ...current,
+        pricing: {
+          plans,
+          ...mirrorPricingLegacy(plans),
+        },
+      };
+    });
   };
 
   const setPromotionPrice = (id: string, key: "priceInr" | "referenceInr", value: string) => {
@@ -300,37 +454,22 @@ export default function SiteConfigurationsContent({ adminId, canManage, focusSec
       ) : null}
 
       {section === "Plans" ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
           <section className="admin-card p-4 sm:p-5">
-            <h2 className="admin-card-title">Growth, monthly</h2>
-            <p className="admin-card-description">The amount a merchant is charged each month. Starter stays free.</p>
-            <div className="mt-4">
-              <PricePair
-                offerLabel="Price (₹)"
-                offer={form.pricing.growthMonthly}
-                retailLabel="MRP (₹)"
-                retail={form.pricing.growthMonthlyRetail}
-                disabled={!canManage}
-                onOffer={(value) => setPrice("growthMonthly", value)}
-                onRetail={(value) => setPrice("growthMonthlyRetail", value)}
-              />
-            </div>
+            <h2 className="admin-card-title">Subscription plans</h2>
+            <p className="admin-card-description">
+              Growth, Pro, and Priority Plus — monthly and annual prices, copy, and feature lists. Starter stays free on the website. Legacy API fields (
+              growthMonthly, proAnnual) are mirrored automatically from Growth monthly and Pro annual when you save.
+            </p>
           </section>
-          <section className="admin-card p-4 sm:p-5">
-            <h2 className="admin-card-title">Pro, annual</h2>
-            <p className="admin-card-description">The amount a merchant is charged for the year.</p>
-            <div className="mt-4">
-              <PricePair
-                offerLabel="Price (₹)"
-                offer={form.pricing.proAnnual}
-                retailLabel="MRP (₹)"
-                retail={form.pricing.proAnnualRetail}
-                disabled={!canManage}
-                onOffer={(value) => setPrice("proAnnual", value)}
-                onRetail={(value) => setPrice("proAnnualRetail", value)}
-              />
-            </div>
-          </section>
+          {form.pricing.plans.map((plan) => (
+            <PlanEditorCard
+              key={plan.id}
+              plan={plan}
+              disabled={!canManage}
+              onChange={(next) => updatePlan(plan.id, next)}
+            />
+          ))}
         </div>
       ) : null}
 
