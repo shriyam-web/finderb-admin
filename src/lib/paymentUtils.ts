@@ -21,7 +21,8 @@ export function settleCheckoutStatus(input: {
     status === "completed" ||
     status === "failed" ||
     status === "cancelled" ||
-    status === "attempted"
+    status === "attempted" ||
+    status === "refunded"
   ) {
     return status;
   }
@@ -107,15 +108,43 @@ export function formatAmountInr(amountPaise: number): string {
   }).format(amountPaise / 100);
 }
 
+/** Catalog defaults (paise) — must stay aligned with FinderB `DEFAULT_PRICING_PLANS`. */
+const CATALOG_AMOUNT_PAISE: Record<string, Record<string, number>> = {
+  growth: { monthly: 99900, annual: 718800 },
+  pro: { monthly: 149900, annual: 1198800 },
+  priority_plus: { monthly: 299900, annual: 2158800 },
+};
+
 function planAmountPaise(plan: string, billingCycle: string): number {
-  if (billingCycle === "annual") return 358800;
-  return 49900;
+  const cycle = billingCycle === "annual" ? "annual" : "monthly";
+  const key = String(plan || "")
+    .toLowerCase()
+    .trim()
+    .replace(/-/g, "_");
+  const normalized =
+    key === "priorityplus" || key === "priority_plus"
+      ? "priority_plus"
+      : key === "pro" || key === "growth"
+        ? key
+        : "growth";
+  return CATALOG_AMOUNT_PAISE[normalized]?.[cycle] ?? CATALOG_AMOUNT_PAISE.growth[cycle];
 }
 
 export function paymentTypeLabel(type: string): string {
-  if (type === "subscription_auth") return "Monthly auto-debit";
+  if (type === "subscription_auth") return "Mandate setup";
   if (type === "subscription_renewal") return "Monthly renewal";
-  return "One-time";
+  return "Annual / one-time";
+}
+
+export function paymentStatusLabel(status: string): string {
+  const s = String(status || "").toLowerCase();
+  if (s === "completed") return "Paid";
+  if (s === "pending") return "Pending";
+  if (s === "failed") return "Failed";
+  if (s === "cancelled") return "Cancelled";
+  if (s === "attempted") return "Abandoned";
+  if (s === "refunded") return "Refunded";
+  return s || "Unknown";
 }
 
 type BusinessPaymentRow = {
@@ -323,7 +352,7 @@ export function formatDateTime(value: string | null): string {
   return formatDateTimeInr(value);
 }
 
-export type SubscriptionLifecycle = "active" | "expired" | "pending";
+export type SubscriptionLifecycle = "active" | "expired" | "pending" | "refunded" | "unpaid";
 
 export type RevenueBucket = {
   key: string;
@@ -349,6 +378,7 @@ export type PaymentAnalytics = {
   autoDebitEnabled: number;
   autoDebitActive: number;
   cancelledCount: number;
+  refundedCount: number;
   expiring7d: number;
   expiring30d: number;
   expiredPlans: number;
@@ -358,6 +388,7 @@ export type PaymentAnalytics = {
   opensCount: number;
   planBreakdown: PlanPresetBreakdown;
   activePlanBreakdown: PlanPresetBreakdown;
+  planRevenueBreakdown: PlanPresetBreakdown;
 };
 
 function daysUntilExpiry(planExpiresAt: string | null, now = Date.now()): number | null {
@@ -433,20 +464,28 @@ export function subscriptionLifecycle(
   sub: Pick<SubscriptionRecord, "paymentStatus" | "planExpiresAt">,
   now = Date.now(),
 ): SubscriptionLifecycle {
+  const status = String(sub.paymentStatus || "").toLowerCase();
+  if (status === "refunded") return "refunded";
+
   const days = daysUntilExpiry(sub.planExpiresAt, now);
-  const paid = sub.paymentStatus === "completed";
+  const paid = status === "completed";
   if (paid) {
-    if (days === null || days >= 0) return "active";
+    // Completed without an expiry date is incomplete data — not "active forever".
+    if (days === null) return "pending";
+    if (days >= 0) return "active";
     return "expired";
   }
   if (days !== null && days < 0) return "expired";
-  return "pending";
+  if (!status || status === "pending") return "pending";
+  return "unpaid";
 }
 
 export function lifecycleLabel(lifecycle: SubscriptionLifecycle): string {
-  if (lifecycle === "active") return "Active";
+  if (lifecycle === "active") return "Active paid";
   if (lifecycle === "expired") return "Expired";
-  return "Pending";
+  if (lifecycle === "refunded") return "Refunded";
+  if (lifecycle === "unpaid") return "Unpaid";
+  return "Pending checkout";
 }
 
 function sumRange(payments: PaymentRecord[], start: Date) {
@@ -472,6 +511,7 @@ export function computePaymentAnalytics(
   const week = sumRange(completed, istRangeStart("week", now));
   const month = sumRange(completed, istRangeStart("month", now));
   const cancelled = payments.filter((p) => p.status === "cancelled");
+  const refunded = payments.filter((p) => p.status === "refunded");
   const genuineOpens = payments.filter((p) => isGenuinePaymentIssue(p)).length;
 
   const totalRevenuePaise = completed.reduce((sum, p) => sum + p.amountPaise, 0);
@@ -491,21 +531,25 @@ export function computePaymentAnalytics(
   let expiring30d = 0;
   const planBreakdown = createEmptyPlanPresetBreakdown();
   const activePlanBreakdown = createEmptyPlanPresetBreakdown();
+  const planRevenueBreakdown = createEmptyPlanPresetBreakdown();
+
+  for (const payment of completed) {
+    const bucket = resolvePlanPresetId(payment.plan, payment.billingCycle);
+    planRevenueBreakdown[bucket] += payment.amountPaise;
+  }
 
   for (const sub of subscriptions) {
     const lifecycle = subscriptionLifecycle(sub, now.getTime());
     if (lifecycle === "active") activeSubscriptions += 1;
-    else if (lifecycle === "expired") expiredSubscriptions += 1;
+    else if (lifecycle === "expired" || lifecycle === "refunded") expiredSubscriptions += 1;
     else pendingSubscriptions += 1;
     if (sub.autoRenewEnabled) {
       autoDebitEnabled += 1;
       if (lifecycle === "active") autoDebitActive += 1;
     }
     const days = daysUntilExpiry(sub.planExpiresAt, now.getTime());
-    if (days !== null) {
-      if (days < 0) {
-        /* counted via expiredSubscriptions */
-      } else if (days <= 7) expiring7d += 1;
+    if (days !== null && days >= 0) {
+      if (days <= 7) expiring7d += 1;
       else if (days <= 30) expiring30d += 1;
     }
     const bucket = resolvePlanPresetId(sub.plan, sub.billingCycle);
@@ -530,6 +574,7 @@ export function computePaymentAnalytics(
     autoDebitEnabled,
     autoDebitActive,
     cancelledCount: cancelled.length,
+    refundedCount: refunded.length,
     expiring7d,
     expiring30d,
     expiredPlans: expiredSubscriptions,
@@ -539,6 +584,7 @@ export function computePaymentAnalytics(
     opensCount: genuineOpens,
     planBreakdown,
     activePlanBreakdown,
+    planRevenueBreakdown,
   };
 }
 

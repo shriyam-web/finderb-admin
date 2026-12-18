@@ -70,8 +70,9 @@ export function normalizePaidPlanId(
     return "priority_plus";
   }
   if (plan === "growth") return "growth";
+  // Pro monthly is a real catalog tier (legacy monthly-`pro`→growth rows were migrated).
   if (plan === "pro") {
-    if (cycle === "monthly") return "growth";
+    void cycle;
     return "pro";
   }
   return null;
