@@ -44,6 +44,49 @@ function toDate(value: string | Date | null | undefined): Date | null {
   return parseFinderbTimestamp(value);
 }
 
+/** Epoch ms for a FinderB DB timestamp (timezone-less strings are UTC). */
+export function timestampMs(value: string | Date | null | undefined): number | null {
+  const date = toDate(value);
+  if (!date) return null;
+  const ms = date.getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** Calendar date in IST (no clock) — for admin tables like Requested / Joined. */
+export function formatDateInr(value: string | Date | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return "—";
+  return date.toLocaleDateString("en-IN", {
+    timeZone: FINDERB_TIMEZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+/** YYYY-MM-DD in IST for range / “today” comparisons. */
+export function istDayKey(value: string | Date | null | undefined = new Date()): string | null {
+  const date =
+    value === undefined
+      ? new Date()
+      : value instanceof Date
+        ? Number.isNaN(value.getTime())
+          ? null
+          : value
+        : toDate(value);
+  if (!date) return null;
+  return date.toLocaleDateString("en-CA", { timeZone: FINDERB_TIMEZONE });
+}
+
+export function isSameIstDay(
+  value: string | Date | null | undefined,
+  other: string | Date | null | undefined = new Date(),
+): boolean {
+  const a = istDayKey(value);
+  const b = istDayKey(other);
+  return Boolean(a && b && a === b);
+}
+
 export function formatDateTimeInr(value: string | Date | null | undefined): string {
   const date = toDate(value);
   if (!date) return "—";

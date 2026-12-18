@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createClient } from "../../utils/supabase/client";
 import { logAdminAudit } from "../lib/adminAudit";
+import { formatDateInr, formatDateTimeInr, timestampMs } from "../lib/formatDateTime";
 import {
   adminNavTabNames,
   adminTabLabel,
@@ -74,19 +75,14 @@ function currentAdminToken() {
 }
 
 function sessionSeenAt(row: OpenAdminSession) {
-  const stamp = Date.parse(String(row.last_seen_at || row.login_time || ""));
-  return Number.isFinite(stamp) ? stamp : 0;
+  const stamp = timestampMs(String(row.last_seen_at || row.login_time || ""));
+  return stamp ?? 0;
 }
 
 function sessionSeenLabel(row: OpenAdminSession) {
-  const stamp = sessionSeenAt(row);
+  const stamp = row.last_seen_at || row.login_time;
   if (!stamp) return "";
-  return new Date(stamp).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return formatDateTimeInr(String(stamp));
 }
 
 function SessionControls({
@@ -194,11 +190,7 @@ function AdminFace({ email, avatarUrl }: { email: string; avatarUrl?: string | n
 }
 
 function formatJoined(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return formatDateInr(iso);
 }
 
 function AccessReport({ report }: { report: TabAccessCheck }) {

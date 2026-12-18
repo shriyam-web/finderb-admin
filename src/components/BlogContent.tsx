@@ -37,6 +37,7 @@ import {
 } from "./AdminListControls";
 import { BlogCommentsSection } from "./BlogCommentsSection";
 import { AdminUnsavedNotice } from "./AdminCallout";
+import { formatDateInr } from "../lib/formatDateTime";
 import { confirmDiscard, useUnsavedGuard } from "../lib/useUnsavedGuard";
 
 function cn(...inputs: ClassValue[]) {
@@ -760,7 +761,7 @@ export function BlogContent({
                       <p className="text-xs text-slate-500 mb-1">
                         {blog.category}
                         <span className="mx-1.5 text-slate-300">·</span>
-                        {new Date(blog.created_at).toLocaleDateString()}
+                        {formatDateInr(blog.created_at)}
                       </p>
                       <h3 className="text-sm font-semibold text-slate-900 leading-snug line-clamp-2">
                         {blog.title}

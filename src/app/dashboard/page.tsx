@@ -113,8 +113,11 @@ import CategoriesContent from "../../components/CategoriesContent";
 import {
   formatActivityDate,
   formatActivityTime,
+  formatDateInr,
   formatDateTimeInr,
+  isSameIstDay,
   parseFinderbTimestamp,
+  timestampMs,
 } from "../../lib/formatDateTime";
 import { mergePaymentHistory } from "../../lib/paymentUtils";
 import { computeDashboardStats } from "../../lib/dashboardStats";
@@ -251,13 +254,7 @@ function mapBusinessToMerchant(m: any): Merchant {
     category: m.category || "Other",
     rating: 0,
     sales: 0,
-    validUntil: m.planExpiresAt
-      ? new Date(m.planExpiresAt).toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : "—",
+    validUntil: m.planExpiresAt ? formatDateInr(m.planExpiresAt) : "—",
     status: m.status || "Active",
     isFinderBVerified: Boolean(m.isFinderBVerified),
     registrationNumber: m.registrationNumber || null,
@@ -290,11 +287,7 @@ function mapBusinessToMerchantRequest(m: any): MerchantRequest {
     city: m.city || null,
     state: m.state || null,
     slug: m.slug || null,
-    date: new Date(m.createdAt || Date.now()).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }),
+    date: formatDateInr(m.createdAt || new Date()),
     registrationNumber: m.registrationNumber || null,
     onboardSource: readOnboardSource(m),
     signupClient: readSignupClient(m),
@@ -2582,8 +2575,8 @@ export default function Dashboard() {
     const allow = (tab: string) => hasTabAccess(adminSession, tab);
     if (allow("Merchants")) {
       const waitingListings = [...merchantRequests].sort((a, b) => {
-        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : Number.POSITIVE_INFINITY;
-        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : Number.POSITIVE_INFINITY;
+        const aTime = a.createdAt ? timestampMs(a.createdAt) ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
+        const bTime = b.createdAt ? timestampMs(b.createdAt) ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
         return aTime - bTime;
       });
       for (const merchant of waitingListings) {
@@ -2610,7 +2603,10 @@ export default function Dashboard() {
           const status = (job.approval_status || "").toLowerCase();
           return status !== "approved" && status !== "rejected";
         })
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        .sort(
+          (a, b) =>
+            (timestampMs(a.created_at) ?? 0) - (timestampMs(b.created_at) ?? 0),
+        );
       for (const job of waiting.slice(0, 12)) {
         const age = waitingLabel(job.created_at);
         items.push({
@@ -2642,7 +2638,7 @@ export default function Dashboard() {
         .filter((blog) => blog.status === "draft")
         .sort(
           (a, b) =>
-            new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime(),
+            (timestampMs(a.created_at) ?? 0) - (timestampMs(b.created_at) ?? 0),
         );
       for (const blog of drafts.slice(0, 8)) {
         const age = waitingLabel(blog.created_at);
@@ -2669,7 +2665,7 @@ export default function Dashboard() {
       }
       const publishedAt = blogs
         .filter((blog) => blog.status === "published")
-        .map((blog) => new Date(blog.published_at || blog.updated_at || 0).getTime())
+        .map((blog) => timestampMs(blog.published_at || blog.updated_at) ?? 0)
         .filter((time) => Number.isFinite(time) && time > 0);
       const latestPost = publishedAt.length ? Math.max(...publishedAt) : 0;
       const tenDays = 10 * 24 * 60 * 60 * 1000;
@@ -4712,17 +4708,24 @@ function LeadsContent({
           isCategoryLeadSource(lead.status)) ||
         (sourceFilter === "Other" && isLegacyLeadSource(lead.status));
 
-      const created = new Date(lead.created_at);
+      const createdMs = timestampMs(lead.created_at);
       let matchesDate = true;
       if (dateFilter === "today") {
-        matchesDate = created.toDateString() === now.toDateString();
+        matchesDate = isSameIstDay(lead.created_at, now);
       } else if (dateFilter === "week") {
         matchesDate =
-          now.getTime() - created.getTime() < 7 * 24 * 60 * 60 * 1000;
+          createdMs != null && now.getTime() - createdMs < 7 * 24 * 60 * 60 * 1000;
       } else if (dateFilter === "month") {
-        matchesDate =
-          created.getMonth() === now.getMonth() &&
-          created.getFullYear() === now.getFullYear();
+        const leadMonth = parseFinderbTimestamp(lead.created_at)?.toLocaleDateString(
+          "en-CA",
+          { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" },
+        );
+        const nowMonth = now.toLocaleDateString("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+        });
+        matchesDate = Boolean(leadMonth && leadMonth === nowMonth);
       }
 
       return (
@@ -4750,21 +4753,22 @@ function LeadsContent({
     );
 
   const stats = {
-    today: leads.filter(
-      (l) =>
-        new Date(l.created_at).toDateString() === new Date().toDateString(),
-    ).length,
+    today: leads.filter((l) => isSameIstDay(l.created_at)).length,
     weekly: leads.filter((l) => {
-      const diff = Date.now() - new Date(l.created_at).getTime();
-      return diff < 7 * 24 * 60 * 60 * 1000;
+      const ms = timestampMs(l.created_at);
+      return ms != null && Date.now() - ms < 7 * 24 * 60 * 60 * 1000;
     }).length,
     monthly: leads.filter((l) => {
-      const date = new Date(l.created_at);
-      const now = new Date();
-      return (
-        date.getMonth() === now.getMonth() &&
-        date.getFullYear() === now.getFullYear()
+      const leadMonth = parseFinderbTimestamp(l.created_at)?.toLocaleDateString(
+        "en-CA",
+        { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" },
       );
+      const nowMonth = new Date().toLocaleDateString("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+      });
+      return Boolean(leadMonth && leadMonth === nowMonth);
     }).length,
     profile: leads.filter((l) => isProfileLeadSource(l.status)).length,
     circulated: leads.filter((l) => isCategoryLeadSource(l.status)).length,
@@ -5023,7 +5027,7 @@ function LeadsContent({
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-xs text-slate-600 tabular-nums">
-                        {new Date(lead.created_at).toLocaleString()}
+                        {formatDateTimeInr(lead.created_at)}
                       </p>
                     </td>
                     <td className="px-4 py-3">
@@ -5564,7 +5568,7 @@ function UsersContent({
                   ["Signed up from", signupClientLabel(selectedUser.signupClient)],
                   ["Email verified", selectedUser.emailVerified ? "Yes" : "No"],
                   ["Phone verified", selectedUser.phoneVerified ? "Yes" : "No"],
-                  ["Joined", selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleString() : "—"],
+                  ["Joined", selectedUser.createdAt ? formatDateTimeInr(selectedUser.createdAt) : "—"],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-4">
@@ -5685,13 +5689,7 @@ function planChipClass(plan: string): string {
 
 function shortDate(value: string | null | undefined) {
   if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return formatDateInr(value);
 }
 
 function planExpiryInfo(planExpiresAt: string | null): {
@@ -5699,8 +5697,8 @@ function planExpiryInfo(planExpiresAt: string | null): {
   note?: string;
 } {
   if (!planExpiresAt) return { cls: "text-slate-500" };
-  const time = new Date(planExpiresAt).getTime();
-  if (Number.isNaN(time)) return { cls: "text-slate-500" };
+  const time = timestampMs(planExpiresAt);
+  if (time == null) return { cls: "text-slate-500" };
   const days = Math.ceil((time - Date.now()) / 86_400_000);
   if (days < 0) return { cls: "text-rose-600 font-medium", note: "Expired" };
   if (days <= 30)
@@ -5922,8 +5920,8 @@ function MerchantsContent({
     return list.sort((a, b) => {
       switch (sortBy) {
         case "newest": {
-          const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-          const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          const aTime = a.createdAt ? timestampMs(a.createdAt) ?? 0 : 0;
+          const bTime = b.createdAt ? timestampMs(b.createdAt) ?? 0 : 0;
           return bTime - aTime || byName(a, b);
         }
         case "name-desc":
@@ -5931,10 +5929,10 @@ function MerchantsContent({
         case "expiry-asc": {
           if (!canViewFinancialData) return byName(a, b);
           const aTime = a.planExpiresAt
-            ? new Date(a.planExpiresAt).getTime()
+            ? timestampMs(a.planExpiresAt) ?? Infinity
             : Infinity;
           const bTime = b.planExpiresAt
-            ? new Date(b.planExpiresAt).getTime()
+            ? timestampMs(b.planExpiresAt) ?? Infinity
             : Infinity;
           return aTime - bTime || byName(a, b);
         }
@@ -6785,11 +6783,7 @@ function MerchantsContent({
           validUntil:
             updates.planExpiresAt !== undefined
               ? updates.planExpiresAt
-                ? new Date(updates.planExpiresAt).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })
+                ? formatDateInr(updates.planExpiresAt)
                 : "—"
               : m.validUntil,
           onboardSource: readOnboardSource(updates) ?? m.onboardSource,
@@ -7522,9 +7516,7 @@ function MerchantsContent({
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
                     <td className="max-w-[240px] text-xs text-slate-600">{req.holdReason || "—"}</td>
                     <td className="whitespace-nowrap text-xs text-slate-500">
-                      {req.holdAt
-                        ? new Date(req.holdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-                        : "—"}
+                      {req.holdAt ? formatDateInr(req.holdAt) : "—"}
                     </td>
                     <td className="text-right">
                       <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
@@ -8530,9 +8522,7 @@ function NewsContent({
                   {item.author || "FinderB"}
                 </p>
                 <p className="text-[9px] text-slate-400 font-normal">
-                  {item.published_at
-                    ? new Date(item.published_at).toLocaleDateString()
-                    : "Draft"}
+                  {item.published_at ? formatDateInr(item.published_at) : "Draft"}
                 </p>
               </div>
               <p className="text-[9px] text-slate-500 font-normal line-clamp-3">

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { canAccessTab } from "../../../../lib/adminTabAccess";
+import { timestampMs } from "../../../../lib/formatDateTime";
 
 type AdminRow = {
   id: string;
@@ -98,8 +99,8 @@ async function engagementTodos(supabase: SupabaseClient): Promise<QueueTodoItem[
       if (!isEveryoneSend(row)) continue;
       if (!matches(audienceValues(row.target_audience))) continue;
       const created = String(row.created_at || "");
-      const at = new Date(created).getTime();
-      if (Number.isNaN(at)) continue;
+      const at = timestampMs(created);
+      if (at == null) continue;
       return { created, age: now - at };
     }
     return null;

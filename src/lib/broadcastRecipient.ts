@@ -1,3 +1,5 @@
+import { timestampMs } from "./formatDateTime";
+
 export type RecipientKind =
   | "all-users"
   | "all-businesses"
@@ -90,5 +92,5 @@ export function compareRecipientHistory(
     const delta = KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind);
     if (delta) return delta;
   }
-  return new Date(b.at).getTime() - new Date(a.at).getTime();
+  return (timestampMs(b.at) ?? 0) - (timestampMs(a.at) ?? 0);
 }

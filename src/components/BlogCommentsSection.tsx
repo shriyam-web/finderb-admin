@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "../../utils/supabase/client";
+import { formatDateTimeInr } from "../lib/formatDateTime";
 import { siteWaitText } from "../lib/siteReflection";
 
 type CommentRow = {
@@ -132,13 +133,7 @@ export function BlogCommentsSection({
               <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-semibold text-slate-900">{comment.author_name || "Reader"}</p>
                 <p className="text-[11px] text-slate-400">
-                  {new Date(comment.created_at).toLocaleString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
+                  {formatDateTimeInr(comment.created_at)}
                 </p>
               </div>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{comment.content}</p>

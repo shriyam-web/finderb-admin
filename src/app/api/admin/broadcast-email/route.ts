@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { canAccessTab, canEditTab } from "../../../../lib/adminTabAccess";
+import { timestampMs } from "../../../../lib/formatDateTime";
 import { getPublicSiteUrl } from "../../../../lib/site";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -126,7 +127,9 @@ export async function GET(request: Request) {
     }
   }
 
-  emailsOut.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  emailsOut.sort(
+    (a, b) => (timestampMs(b.createdAt) ?? 0) - (timestampMs(a.createdAt) ?? 0),
+  );
   return NextResponse.json({ success: true, emails: emailsOut.slice(0, 80) });
 }
 

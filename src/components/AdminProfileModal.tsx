@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Pencil, X } from "lucide-react";
 import { createClient } from "../../utils/supabase/client";
+import { formatDateInr } from "../lib/formatDateTime";
 import AdminChangePassword from "./AdminChangePassword";
 import AdminChangePin from "./AdminChangePin";
 import AdminOverlay from "./AdminOverlay";
@@ -127,13 +128,7 @@ export default function AdminProfileModal({
   const tabs = row?.allowed_tabs ?? session.allowed_tabs ?? null;
   const displayName = resolveDisplayName(session, row);
   const adminCode = shortAdminId(session.id);
-  const joined = row?.created_at
-    ? new Date(row.created_at).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      })
-    : "—";
+  const joined = row?.created_at ? formatDateInr(row.created_at) : "—";
 
   const handleSaveName = async () => {
     const next = nameDraft.trim();

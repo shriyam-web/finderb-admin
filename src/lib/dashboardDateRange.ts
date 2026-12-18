@@ -1,3 +1,5 @@
+import { timestampMs } from "./formatDateTime";
+
 export type DashboardRangePreset =
   | "this-week"
   | "last-week"
@@ -135,6 +137,6 @@ export function rangeBuckets(start: Date, end: Date) {
 
 export function createdInRange(value: string | null | undefined, start: Date, end: Date) {
   if (!value) return false;
-  const time = new Date(value).getTime();
-  return Number.isFinite(time) && time >= start.getTime() && time < end.getTime();
+  const time = timestampMs(value);
+  return time != null && time >= start.getTime() && time < end.getTime();
 }

@@ -9,7 +9,7 @@ import {
   emailRecipient,
   matchesRecipientFilter,
 } from "../lib/broadcastRecipient";
-import { formatDateTimeInr } from "../lib/formatDateTime";
+import { formatDateTimeInr, timestampMs } from "../lib/formatDateTime";
 import { siteWaitText } from "../lib/siteReflection";
 
 type SentEmail = {
@@ -74,12 +74,16 @@ export default function BroadcastEmailContent({
       for (const item of local) {
         const exists = merged.some((row) => {
           if (row.subject !== item.subject || row.to.join(",") !== item.to.join(",")) return false;
-          const gap = Math.abs(new Date(row.createdAt).getTime() - new Date(item.createdAt).getTime());
+          const gap = Math.abs(
+            (timestampMs(row.createdAt) ?? 0) - (timestampMs(item.createdAt) ?? 0),
+          );
           return row.createdAt === item.createdAt || gap < 2 * 60 * 1000;
         });
         if (!exists) merged.push(item);
       }
-      merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      merged.sort(
+        (a, b) => (timestampMs(b.createdAt) ?? 0) - (timestampMs(a.createdAt) ?? 0),
+      );
       rememberLocal(merged);
     } finally {
       setReady(true);
