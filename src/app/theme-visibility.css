@@ -104,6 +104,20 @@ html[data-admin-theme="controller"] {
   --color-slate-800: #fef3c7;
 }
 
+/* Payments sticky header must stay on surface — arbitrary bg-[var(--admin-surface)]
+   previously fell back to #f8fafc while titles remapped to near-white. */
+html:is(
+  [data-admin-theme="dark"],
+  [data-admin-theme="controller"],
+  [data-admin-theme="silver"]
+)
+  .admin-shell
+  .payments-sticky-chrome {
+  background-color: color-mix(in srgb, var(--surface) 96%, transparent) !important;
+  border-bottom-color: var(--border) !important;
+  color: var(--foreground) !important;
+}
+
 /* White copy / icons must not follow the remapped --color-white surface. */
 html:is(
   [data-admin-theme="dark"],

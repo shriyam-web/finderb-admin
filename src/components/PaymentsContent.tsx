@@ -57,6 +57,7 @@ import {
   FilterChip,
   CopyableId,
   MerchantNameLink,
+  MetricPill,
   PaginationBar,
   SelectFilter,
   StatCard,
@@ -403,6 +404,47 @@ export default function PaymentsContent({
     };
   }, [allMerchants, matchesSearch]);
 
+  /** Ops KPIs that make the sticky bar useful without opening Insights. */
+  const opsMetrics = useMemo(() => {
+    const decided =
+      analytics.completedCount +
+      analytics.failedCount +
+      analytics.cancelledCount +
+      attemptedCount;
+    const conversionPct = decided
+      ? Math.round((analytics.completedCount / decided) * 1000) / 10
+      : 0;
+    const arpuPaise = analytics.activeSubscriptions
+      ? Math.round(analytics.totalRevenuePaise / analytics.activeSubscriptions)
+      : 0;
+    const monthlyShare = analytics.totalRevenuePaise
+      ? Math.round((analytics.monthlyRevenuePaise / analytics.totalRevenuePaise) * 100)
+      : 0;
+    const annualShare = analytics.totalRevenuePaise
+      ? Math.round((analytics.annualRevenuePaise / analytics.totalRevenuePaise) * 100)
+      : 0;
+    const renewals = payments.filter(
+      (p) => p.status === "completed" && p.paymentType === "subscription_renewal",
+    ).length;
+    const mandateHealthPct = analytics.autoDebitEnabled
+      ? Math.round((analytics.autoDebitActive / analytics.autoDebitEnabled) * 100)
+      : 0;
+    const paidShareOfMerchants = merchantSegmentCounts.all
+      ? Math.round((merchantSegmentCounts.active / merchantSegmentCounts.all) * 1000) / 10
+      : 0;
+    return {
+      conversionPct,
+      arpuPaise,
+      monthlyShare,
+      annualShare,
+      renewals,
+      mandateHealthPct,
+      paidShareOfMerchants,
+      todayCount: analytics.todayCount,
+      weekCount: analytics.weekCount,
+    };
+  }, [analytics, attemptedCount, payments, merchantSegmentCounts]);
+
   const filteredMerchants = useMemo(() => {
     const rows = allMerchants.filter((m) => {
       if (merchantSegment !== "all" && m.lifecycle !== merchantSegment) return false;
@@ -591,18 +633,19 @@ export default function PaymentsContent({
     : "—";
 
   return (
-    <div className="space-y-4">
-      <div className="sticky top-0 z-20 -mx-1 px-1 py-3 bg-[var(--admin-surface,#f8fafc)]/95 backdrop-blur border-b border-slate-200/80 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3 justify-between">
-          <div>
+    <div className="space-y-4 payments-console">
+      {/* Use bg-white (theme-remapped) — never raw #f8fafc via --admin-surface fallback. */}
+      <div className="payments-sticky-chrome sticky top-0 z-20 -mx-1 px-1 py-3 bg-white/95 backdrop-blur border-b border-slate-200 space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-start gap-3 justify-between">
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
               Payments & subscriptions
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Merchant plan revenue, lifecycles, and Razorpay trail
+              Live revenue, merchant lifecycles, plan mix, and Razorpay trail
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <span className="text-[11px] text-slate-400 tabular-nums">
               Updated {lastRefreshedLabel}
             </span>
@@ -610,22 +653,88 @@ export default function PaymentsContent({
               type="button"
               onClick={() => void loadPayments()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-primary text-white border border-primary hover:opacity-90 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh
             </button>
           </div>
         </div>
-        <div className="relative max-w-xl">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            placeholder="Search name, email, mobile, IDs…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+
+        <div className="flex flex-wrap gap-2">
+          <MetricPill
+            label="Today"
+            value={formatAmountInr(analytics.todayRevenuePaise)}
+            tone="accent"
+            onClick={() => goTransactions("completed")}
           />
+          <MetricPill
+            label="MTD"
+            value={formatAmountInr(analytics.mtdRevenuePaise)}
+            tone="good"
+          />
+          <MetricPill
+            label="Active paid"
+            value={analytics.activeSubscriptions}
+            tone="good"
+            onClick={() => goMerchants("active")}
+          />
+          <MetricPill
+            label="Unpaid"
+            value={merchantSegmentCounts.unpaid}
+            tone={merchantSegmentCounts.unpaid ? "warn" : "neutral"}
+            onClick={() => goMerchants("unpaid")}
+          />
+          <MetricPill
+            label="Expiring ≤7d"
+            value={analytics.expiring7d}
+            tone={analytics.expiring7d ? "warn" : "neutral"}
+            onClick={() => goMerchants("active")}
+          />
+          <MetricPill
+            label="Pay conversion"
+            value={`${opsMetrics.conversionPct}%`}
+            tone={opsMetrics.conversionPct >= 50 ? "good" : "warn"}
+          />
+          <MetricPill
+            label="ARPU"
+            value={formatAmountInr(opsMetrics.arpuPaise)}
+            tone="neutral"
+          />
+          <MetricPill
+            label="Mandate health"
+            value={`${opsMetrics.mandateHealthPct}%`}
+            tone={opsMetrics.mandateHealthPct >= 70 ? "good" : "warn"}
+          />
+          <MetricPill
+            label="Failed"
+            value={analytics.failedCount}
+            tone={analytics.failedCount ? "bad" : "neutral"}
+            onClick={() => goTransactions("failed")}
+          />
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              placeholder="Search name, email, mobile, IDs…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500 tabular-nums shrink-0">
+            <span>
+              Mo {opsMetrics.monthlyShare}% · Yr {opsMetrics.annualShare}%
+            </span>
+            <span>Renewals {opsMetrics.renewals}</span>
+            <span>Paid share {opsMetrics.paidShareOfMerchants}%</span>
+            <span>
+              Wk {opsMetrics.weekCount} · Day {opsMetrics.todayCount}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -671,6 +780,8 @@ export default function PaymentsContent({
               analytics={analytics}
               attemptedCount={attemptedCount}
               unpaidMerchantCount={merchantSegmentCounts.unpaid}
+              merchantCounts={merchantSegmentCounts}
+              opsMetrics={opsMetrics}
               revenueChart={revenueChart}
               weekRevenueChart={weekRevenueChart}
               monthRevenueChart={monthRevenueChart}
@@ -758,6 +869,8 @@ function OverviewTab({
   analytics,
   attemptedCount,
   unpaidMerchantCount,
+  merchantCounts,
+  opsMetrics,
   revenueChart,
   weekRevenueChart,
   monthRevenueChart,
@@ -767,13 +880,30 @@ function OverviewTab({
   analytics: ReturnType<typeof computePaymentAnalytics>;
   attemptedCount: number;
   unpaidMerchantCount: number;
+  merchantCounts: {
+    all: number;
+    active: number;
+    unpaid: number;
+    pending: number;
+    expired: number;
+    refunded: number;
+  };
+  opsMetrics: {
+    conversionPct: number;
+    arpuPaise: number;
+    monthlyShare: number;
+    annualShare: number;
+    renewals: number;
+    mandateHealthPct: number;
+    paidShareOfMerchants: number;
+  };
   revenueChart: ReturnType<typeof buildRevenueChart>;
   weekRevenueChart: ReturnType<typeof buildWeekWiseRevenue>;
   monthRevenueChart: ReturnType<typeof buildMonthWiseRevenue>;
   onSegment: (s: MerchantSegment) => void;
   onTransactions: (s?: StatusFilter) => void;
 }) {
-  const daySeries = [{ key: "revenue", label: "Revenue", color: "#6366f1" }];
+  const daySeries = [{ key: "revenue", label: "Revenue", color: "#f97316" }];
   const dayData = revenueChart.map((d) => ({
     label: d.label,
     values: { revenue: d.amountPaise / 100 },
@@ -781,13 +911,17 @@ function OverviewTab({
 
   const planPopularity = MERCHANT_PLAN_PRESETS.filter((p) => p.id !== "starter")
     .map((preset) => ({
+      id: preset.id,
       label: preset.label.replace(" — ", " · "),
       active: analytics.activePlanBreakdown[preset.id as PlanPresetId] ?? 0,
+      merchants: analytics.planBreakdown[preset.id as PlanPresetId] ?? 0,
       revenue:
         (analytics.planRevenueBreakdown[preset.id as PlanPresetId] ?? 0) / 100,
     }))
-    .filter((x) => x.active > 0 || x.revenue > 0)
+    .filter((x) => x.active > 0 || x.revenue > 0 || x.merchants > 0)
     .sort((a, b) => b.revenue - a.revenue);
+
+  const maxPlanRevenue = Math.max(1, ...planPopularity.map((p) => p.revenue));
 
   return (
     <div className="space-y-5">
@@ -802,14 +936,14 @@ function OverviewTab({
         <StatCard
           label="MTD"
           value={formatAmountInr(analytics.mtdRevenuePaise)}
-          sub={`${analytics.mtdCount} this month`}
+          sub={`${analytics.mtdCount} this month · Wk ${formatAmountInr(analytics.weekRevenuePaise)}`}
           icon={TrendingUp}
           accent="emerald"
         />
         <StatCard
           label="Active paid"
           value={analytics.activeSubscriptions}
-          sub={`${analytics.expiring7d} expiring ≤7d`}
+          sub={`${analytics.expiring7d} expiring ≤7d · ${opsMetrics.paidShareOfMerchants}% of roster`}
           icon={Users}
           accent="emerald"
           onClick={() => onSegment("active")}
@@ -817,37 +951,77 @@ function OverviewTab({
         <StatCard
           label="Unpaid"
           value={unpaidMerchantCount}
-          sub="Never completed checkout"
+          sub={`${merchantCounts.pending} pending checkout`}
           icon={Store}
           accent="amber"
           onClick={() => onSegment("unpaid")}
         />
         <StatCard
+          label="Conversion"
+          value={`${opsMetrics.conversionPct}%`}
+          sub={`ARPU ${formatAmountInr(opsMetrics.arpuPaise)}`}
+          icon={PieChart}
+          accent="sky"
+        />
+        <StatCard
+          label="Mandate health"
+          value={`${opsMetrics.mandateHealthPct}%`}
+          sub={`${analytics.autoDebitActive}/${analytics.autoDebitEnabled} auto-debit`}
+          icon={CreditCard}
+          accent="violet"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatCard
           label="Expired"
           value={analytics.expiredSubscriptions}
+          sub={`${merchantCounts.refunded} refunded`}
           icon={CalendarClock}
           accent="rose"
           onClick={() => onSegment("expired")}
         />
         <StatCard
-          label="Refunded"
-          value={analytics.refundedCount}
-          icon={CreditCard}
-          accent="violet"
-          onClick={() => onTransactions("refunded")}
+          label="Failed txns"
+          value={analytics.failedCount}
+          sub={`${attemptedCount} abandoned`}
+          icon={AlertCircle}
+          accent="rose"
+          onClick={() => onTransactions("failed")}
+        />
+        <StatCard
+          label="Monthly share"
+          value={`${opsMetrics.monthlyShare}%`}
+          sub={formatAmountInr(analytics.monthlyRevenuePaise)}
+          icon={BarChart3}
+          accent="sky"
+        />
+        <StatCard
+          label="Annual share"
+          value={`${opsMetrics.annualShare}%`}
+          sub={`${opsMetrics.renewals} renewals · ${formatAmountInr(analytics.annualRevenuePaise)}`}
+          icon={TrendingUp}
+          accent="primary"
         />
       </div>
 
       <div className="flex flex-wrap gap-2">
         <FilterChip label="Active merchants" active={false} onClick={() => onSegment("active")} />
-        <FilterChip label="Unpaid" active={false} onClick={() => onSegment("unpaid")} />
-        <FilterChip label="Expiring 7d" active={false} onClick={() => onSegment("active")} />
+        <FilterChip label="Unpaid" active={false} onClick={() => onSegment("unpaid")} count={unpaidMerchantCount} />
+        <FilterChip label="Pending" active={false} onClick={() => onSegment("pending")} count={merchantCounts.pending} />
+        <FilterChip label="Expired" active={false} onClick={() => onSegment("expired")} />
         <FilterChip label="Failed txns" active={false} onClick={() => onTransactions("failed")} />
         <FilterChip
           label="Abandoned"
           active={false}
           onClick={() => onTransactions("attempted")}
           count={attemptedCount}
+        />
+        <FilterChip
+          label="Refunded"
+          active={false}
+          onClick={() => onTransactions("refunded")}
+          count={analytics.refundedCount}
         />
       </div>
 
@@ -898,25 +1072,39 @@ function OverviewTab({
 
       {planPopularity.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100">
-            <h3 className="text-sm font-semibold text-slate-900">Active plans snapshot</h3>
+          <div className="px-5 py-4 border-b border-slate-200">
+            <h3 className="text-sm font-semibold text-slate-900">Plan popularity & revenue mix</h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Active seats, historical merchant count, and completed revenue by plan × cycle
+            </p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-[10px] uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
                   <th className="px-5 py-3 font-semibold">Plan</th>
                   <th className="px-5 py-3 font-semibold text-right">Active</th>
-                  <th className="px-5 py-3 font-semibold text-right">Lifetime revenue</th>
+                  <th className="px-5 py-3 font-semibold text-right">Merchants</th>
+                  <th className="px-5 py-3 font-semibold text-right">Revenue</th>
+                  <th className="px-5 py-3 font-semibold min-w-[140px]">Share</th>
                 </tr>
               </thead>
               <tbody>
                 {planPopularity.map((row) => (
-                  <tr key={row.label} className="border-b border-slate-50 hover:bg-slate-50/50">
+                  <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50">
                     <td className="px-5 py-3 font-medium text-slate-800">{row.label}</td>
-                    <td className="px-5 py-3 text-right tabular-nums">{row.active}</td>
-                    <td className="px-5 py-3 text-right tabular-nums font-semibold">
+                    <td className="px-5 py-3 text-right tabular-nums text-slate-900">{row.active}</td>
+                    <td className="px-5 py-3 text-right tabular-nums text-slate-600">{row.merchants}</td>
+                    <td className="px-5 py-3 text-right tabular-nums font-semibold text-slate-900">
                       ₹{Math.round(row.revenue).toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-primary/80"
+                          style={{ width: `${Math.round((row.revenue / maxPlanRevenue) * 100)}%` }}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}

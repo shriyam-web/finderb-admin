@@ -546,3 +546,10 @@ html[data-admin-theme="dark"] .admin-login-panel input:focus {
   box-shadow: none !important;
   outline: none !important;
 }
+
+/* Payments console sticky chrome — never leave a light strip under remapped titles */
+html[data-admin-theme="dark"] .admin-shell .payments-sticky-chrome,
+html[data-admin-theme="dark"] .admin-shell .payments-sticky-chrome.bg-white\/95 {
+  background-color: rgba(17, 24, 39, 0.96) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.18) !important;
+}

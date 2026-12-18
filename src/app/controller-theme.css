@@ -536,3 +536,9 @@ html[data-admin-theme="controller"] .admin-login-panel input:focus {
   box-shadow: none !important;
   outline: none !important;
 }
+
+html[data-admin-theme="controller"] .admin-shell .payments-sticky-chrome,
+html[data-admin-theme="controller"] .admin-shell .payments-sticky-chrome.bg-white\/95 {
+  background-color: rgba(20, 16, 8, 0.96) !important;
+  border-bottom-color: rgba(245, 158, 11, 0.22) !important;
+}

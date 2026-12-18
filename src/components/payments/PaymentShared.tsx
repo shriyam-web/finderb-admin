@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Copy } from "lucide-react";
 import { getBusinessProfileUrl } from "@/lib/site";
 
+/** Theme-safe surfaces — use Tailwind tokens remapped by theme-visibility.css (never raw #f8fafc). */
 export function CopyableId({
   value,
   label,
@@ -86,7 +87,7 @@ export function FilterChip({
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
         active
-          ? "bg-slate-900 text-white border-slate-900"
+          ? "bg-primary text-white border-primary"
           : "bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
       }`}
     >
@@ -94,7 +95,7 @@ export function FilterChip({
       {count !== undefined && (
         <span
           className={`min-w-[1.25rem] px-1.5 py-0.5 rounded-full text-[10px] font-bold text-center ${
-            active ? "bg-white/20" : "bg-slate-100"
+            active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
           }`}
         >
           {count}
@@ -121,32 +122,32 @@ export function StatCard({
 }) {
   const styles = {
     primary: {
-      card: "from-primary/10 to-primary/5 border-primary/20",
+      card: "from-primary/15 to-primary/5 border-primary/25",
       icon: "text-primary",
     },
     emerald: {
-      card: "from-emerald-500/10 to-emerald-500/5 border-emerald-200/60",
-      icon: "text-emerald-700",
+      card: "from-emerald-500/15 to-emerald-500/5 border-emerald-500/25",
+      icon: "text-emerald-600",
     },
     amber: {
-      card: "from-amber-500/10 to-amber-500/5 border-amber-200/60",
-      icon: "text-amber-700",
+      card: "from-amber-500/15 to-amber-500/5 border-amber-500/25",
+      icon: "text-amber-600",
     },
     rose: {
-      card: "from-rose-500/10 to-rose-500/5 border-rose-200/60",
-      icon: "text-rose-700",
+      card: "from-rose-500/15 to-rose-500/5 border-rose-500/25",
+      icon: "text-rose-600",
     },
     sky: {
-      card: "from-sky-500/10 to-sky-500/5 border-sky-200/60",
-      icon: "text-sky-700",
+      card: "from-sky-500/15 to-sky-500/5 border-sky-500/25",
+      icon: "text-sky-600",
     },
     violet: {
-      card: "from-violet-500/10 to-violet-500/5 border-violet-200/60",
-      icon: "text-violet-700",
+      card: "from-violet-500/15 to-violet-500/5 border-violet-500/25",
+      icon: "text-violet-600",
     },
     slate: {
-      card: "from-slate-500/10 to-slate-500/5 border-slate-200/60",
-      icon: "text-slate-700",
+      card: "from-slate-500/15 to-slate-500/5 border-slate-200",
+      icon: "text-slate-600",
     },
   }[accent];
 
@@ -170,10 +171,46 @@ export function StatCard({
           </p>
           {sub && <p className="text-xs text-slate-500 mt-0.5">{sub}</p>}
         </div>
-        <div className={`p-2 rounded-xl bg-white/80 ${styles.icon}`}>
+        <div className={`p-2 rounded-xl bg-slate-100 ${styles.icon}`}>
           <Icon className="w-4 h-4" />
         </div>
       </div>
+    </Wrapper>
+  );
+}
+
+/** Compact KPI pill for sticky analytics strip */
+export function MetricPill({
+  label,
+  value,
+  tone = "neutral",
+  onClick,
+}: {
+  label: string;
+  value: string | number;
+  tone?: "neutral" | "good" | "warn" | "bad" | "accent";
+  onClick?: () => void;
+}) {
+  const toneClass = {
+    neutral: "border-slate-200 bg-white",
+    good: "border-emerald-500/30 bg-emerald-500/10",
+    warn: "border-amber-500/30 bg-amber-500/10",
+    bad: "border-rose-500/30 bg-rose-500/10",
+    accent: "border-primary/30 bg-primary/10",
+  }[tone];
+
+  const Wrapper = onClick ? "button" : "div";
+
+  return (
+    <Wrapper
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={`rounded-xl border px-3 py-2 text-left min-w-[7.5rem] ${toneClass} ${
+        onClick ? "hover:border-slate-300 cursor-pointer transition-colors" : ""
+      }`}
+    >
+      <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="text-sm font-bold tabular-nums text-slate-900 mt-0.5">{value}</p>
     </Wrapper>
   );
 }
@@ -252,7 +289,7 @@ export function PaginationBar({
   const end = Math.min(page * pageSize, total);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/50">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 bg-slate-50">
       <p className="text-xs text-slate-500">
         Showing {start}–{end} of {total}
       </p>
