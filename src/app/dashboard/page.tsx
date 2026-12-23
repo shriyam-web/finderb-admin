@@ -93,7 +93,7 @@ import BusinessPromotionsContent from "../../components/BusinessPromotionsConten
 import AdsRequestsContent from "../../components/AdsRequestsContent";
 import PaidPositioningContent from "../../components/PaidPositioningContent";
 import { reportAdminSession } from "../../lib/adminSessionActivity";
-import { planLabel, MERCHANT_PLAN_PRESETS, resolvePlanPresetId } from "../../lib/merchantPlanAdmin";
+import { planLabel, MERCHANT_PLAN_PRESETS, normalizePaidPlanId, resolvePlanPresetId } from "../../lib/merchantPlanAdmin";
 import {
   classifyStoredPassword,
   formatRevealedPassword,
@@ -182,14 +182,17 @@ import {
   type SignupClient,
 } from "../../lib/signupClient";
 import {
+  Award,
   Check,
   Clock,
+  Crown,
   ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
   Pencil,
   Trash2,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { byOldestWait, waitingLabel } from "../../lib/waitingLabel";
@@ -475,10 +478,15 @@ function MerchantCategoryCell({
               <span>{categoryName}</span>
             </span>
             {subcategoryName ? (
-              <span className="merchant-category-line is-sub">
-                <CategorySymbol symbol={child?.symbol} name={subcategoryName} />
-                <span>{subcategoryName}</span>
-              </span>
+              <>
+                <span className="merchant-category-sep" aria-hidden>
+                  &gt;
+                </span>
+                <span className="merchant-category-line is-sub">
+                  <CategorySymbol symbol={child?.symbol} name={subcategoryName} />
+                  <span>{subcategoryName}</span>
+                </span>
+              </>
             ) : null}
           </div>
         );
@@ -5998,6 +6006,8 @@ function isStarterPlanId(plan: string): boolean {
 
 function planChipClass(plan: string): string {
   const p = (plan || "").toLowerCase();
+  if (p.includes("priority"))
+    return "bg-violet-50 text-violet-700 border-violet-200";
   if (p.includes("pro"))
     return "bg-indigo-50 text-indigo-700 border-indigo-200";
   if (p.includes("growth")) return "bg-orange-50 text-orange-700 border-orange-200";
@@ -6007,6 +6017,25 @@ function planChipClass(plan: string): string {
 function shortDate(value: string | null | undefined) {
   if (!value) return "—";
   return formatDateInr(value);
+}
+
+function MerchantPlanCell({ merchant }: { merchant: Merchant }) {
+  const paid = normalizePaidPlanId(merchant.selectedPlan, merchant.billingCycle);
+  const expires = merchant.planExpiresAt ? timestampMs(merchant.planExpiresAt) : null;
+  const activePaid =
+    Boolean(paid) &&
+    String(merchant.paymentStatus || "").toLowerCase() === "completed" &&
+    (expires == null || expires > Date.now());
+  const PlanIcon =
+    paid === "priority_plus" ? Crown : paid === "pro" ? Award : paid === "growth" ? TrendingUp : null;
+  return (
+    <span className={`admin-badge gap-1 ${planChipClass(merchant.selectedPlan)}`}>
+      {activePaid && PlanIcon ? (
+        <PlanIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} aria-hidden />
+      ) : null}
+      {planLabel(merchant.selectedPlan, merchant.billingCycle)}
+    </span>
+  );
 }
 
 function planExpiryInfo(planExpiresAt: string | null): {
@@ -7713,9 +7742,7 @@ function MerchantsContent({
                       {canViewFinancialData ? (
                         <>
                           <td className="whitespace-nowrap">
-                            <span className={`admin-badge ${planChipClass(merchant.selectedPlan)}`}>
-                              {planLabel(merchant.selectedPlan, merchant.billingCycle)}
-                            </span>
+                            <MerchantPlanCell merchant={merchant} />
                           </td>
                           <td className={`whitespace-nowrap ${isStarterPlanId(merchant.selectedPlan) ? "text-slate-400" : expiry.cls}`}>
                             {isStarterPlanId(merchant.selectedPlan) ? "—" : (

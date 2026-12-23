@@ -404,7 +404,7 @@ export function CategoryLabelDisplay({
           return (
             <div
               key={entry}
-              className="flex flex-col items-end gap-1 min-w-0"
+              className="flex flex-wrap items-center justify-end gap-1.5 min-w-0"
             >
               <div className="flex items-center gap-2 min-w-0 justify-end">
                 <SymbolThumb
@@ -417,16 +417,21 @@ export function CategoryLabelDisplay({
                 </span>
               </div>
               {subcategoryName ? (
-                <div className="flex items-center gap-2 min-w-0 justify-end">
-                  <SymbolThumb
-                    symbol={child?.symbol}
-                    name={subcategoryName}
-                    size="sm"
-                  />
-                  <span className="text-xs font-medium text-slate-700 truncate text-right">
-                    {subcategoryName}
+                <>
+                  <span className="text-xs font-semibold text-slate-400" aria-hidden>
+                    &gt;
                   </span>
-                </div>
+                  <div className="flex items-center gap-2 min-w-0 justify-end">
+                    <SymbolThumb
+                      symbol={child?.symbol}
+                      name={subcategoryName}
+                      size="sm"
+                    />
+                    <span className="text-xs font-medium text-slate-700 truncate text-right">
+                      {subcategoryName}
+                    </span>
+                  </div>
+                </>
               ) : null}
             </div>
           );
