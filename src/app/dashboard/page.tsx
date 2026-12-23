@@ -100,6 +100,12 @@ import {
   PASSWORD_HASHED_DISPLAY,
 } from "../../lib/passwordDisplay";
 import { isPlaceholderEmail } from "../../lib/placeholderEmail";
+import {
+  matchCategoriesFromLabel,
+  parseCategoryLabel,
+  splitBusinessCategories,
+  type CategoryRef,
+} from "../../lib/categoryLabel";
 import { displayAccountEmail, displayUserEmail } from "../../lib/syntheticLoginEmail";
 import type { MerchantRequest } from "../../lib/merchantRequest";
 import { getBusinessProfileUrl } from "../../lib/site";
@@ -423,6 +429,61 @@ function MerchantKycMark({ kycVerified }: { kycVerified?: boolean }) {
       KYC
       <VerifyMark ok={Boolean(kycVerified)} label="KYC" />
     </span>
+  );
+}
+
+function CategorySymbol({
+  symbol,
+  name,
+}: {
+  symbol?: string | null;
+  name: string;
+}) {
+  const src = symbol && symbol !== "Not Set" ? symbol : "";
+  return (
+    <span className="merchant-category-icon" aria-hidden>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" />
+      ) : (
+        (name || "?").charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}
+
+function MerchantCategoryCell({
+  label,
+  categories,
+}: {
+  label: string;
+  categories: CategoryRef[];
+}) {
+  const labels = splitBusinessCategories(label);
+  if (!labels.length) return <span className="text-slate-400">—</span>;
+  return (
+    <div className="merchant-category-stack">
+      {labels.map((entry) => {
+        const { parent, child } = matchCategoriesFromLabel(entry, categories);
+        const parsed = parseCategoryLabel(entry);
+        const categoryName = parent?.name || parsed.parent || entry;
+        const subcategoryName = child?.name || parsed.child;
+        return (
+          <div key={entry} className="merchant-category-block">
+            <span className="merchant-category-line">
+              <CategorySymbol symbol={parent?.symbol} name={categoryName} />
+              <span>{categoryName}</span>
+            </span>
+            {subcategoryName ? (
+              <span className="merchant-category-line is-sub">
+                <CategorySymbol symbol={child?.symbol} name={subcategoryName} />
+                <span>{subcategoryName}</span>
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -7617,14 +7678,14 @@ function MerchantsContent({
                         />
                       </td>
                       <td className="whitespace-nowrap text-slate-600">{location || "—"}</td>
-                      <td className="whitespace-nowrap text-slate-700">{merchant.category}</td>
+                      <td>
+                        <MerchantCategoryCell label={merchant.category} categories={categories} />
+                      </td>
                       <td>
                         <MerchantKycMark kycVerified={merchant.kycVerified} />
                       </td>
-                      <td>
-                        <span className={`admin-badge ${merchant.status === "Active" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-100 text-slate-600"}`}>
-                          {merchant.status || "Active"}
-                        </span>
+                      <td className="whitespace-nowrap text-slate-700">
+                        {merchant.status || "Active"}
                       </td>
                       <td className="whitespace-nowrap text-slate-600">
                         {onboardSourceLabel(merchant.onboardSource)}
@@ -7633,16 +7694,8 @@ function MerchantsContent({
                         {signupClientSourceLabel(merchant.signupClient)}
                       </td>
                       {isDeveloper ? (
-                        <td className="whitespace-nowrap text-xs">
-                          <span
-                            className={`admin-badge ${
-                              merchant.twoFactorEnabled
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-slate-200 bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {merchant.twoFactorEnabled ? "2FA on" : "2FA off"}
-                          </span>
+                        <td className="whitespace-nowrap text-slate-700">
+                          {merchant.twoFactorEnabled ? "On" : "Off"}
                         </td>
                       ) : null}
                       <td className="whitespace-nowrap tabular-nums text-slate-600">{shortDate(merchant.createdAt)}</td>
@@ -7819,7 +7872,9 @@ function MerchantsContent({
                       />
                     </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
-                    <td className="whitespace-nowrap text-slate-700">{req.category}</td>
+                    <td>
+                      <MerchantCategoryCell label={req.category} categories={categories} />
+                    </td>
                     <td>
                       <MerchantKycMark kycVerified={req.kycVerified} />
                     </td>
@@ -7931,7 +7986,9 @@ function MerchantsContent({
                       />
                     </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
-                    <td className="whitespace-nowrap text-slate-700">{req.category}</td>
+                    <td>
+                      <MerchantCategoryCell label={req.category} categories={categories} />
+                    </td>
                     <td>
                       <MerchantKycMark kycVerified={req.kycVerified} />
                     </td>

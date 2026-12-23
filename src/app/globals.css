@@ -6421,3 +6421,65 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 .merchant-verify-mark.is-no {
   background: #ef4444;
 }
+
+.merchant-category-stack {
+  display: flex;
+  min-width: 150px;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.merchant-category-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.merchant-category-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.merchant-category-line.is-sub {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.merchant-category-icon {
+  display: inline-flex;
+  height: 1.35rem;
+  width: 1.35rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.35rem;
+  background: #f8fafc;
+  color: #0f766e;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.merchant-category-icon img {
+  max-width: 78%;
+  max-height: 78%;
+  object-fit: contain;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-category-line {
+  color: #e2e8f0;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-category-line.is-sub {
+  color: #94a3b8;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-category-icon {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: #0f172a;
+  color: #99f6e4;
+}

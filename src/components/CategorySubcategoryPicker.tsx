@@ -5,6 +5,7 @@ import {
   inferCategoryLevel,
   joinBusinessCategories,
   matchCategoriesFromLabel,
+  parseCategoryLabel,
   resolveCategoryLabel,
   splitBusinessCategories,
   type CategoryRef,
@@ -397,22 +398,36 @@ export function CategoryLabelDisplay({
       <div className="flex flex-col items-end gap-1 min-w-0">
         {labels.map((entry) => {
           const { parent, child } = matchCategoriesFromLabel(entry, categories);
-          const display = parent
-            ? resolveCategoryLabel(parent.name, child?.name)
-            : entry;
+          const parsed = parseCategoryLabel(entry);
+          const categoryName = parent?.name || parsed.parent || entry;
+          const subcategoryName = child?.name || parsed.child;
           return (
             <div
               key={entry}
-              className="flex items-center gap-2 min-w-0 justify-end"
+              className="flex flex-col items-end gap-1 min-w-0"
             >
-              <SymbolThumb
-                symbol={child?.symbol || parent?.symbol}
-                name={child?.name || parent?.name || entry}
-                size="sm"
-              />
-              <span className="text-xs font-medium text-slate-900 truncate text-right">
-                {display}
-              </span>
+              <div className="flex items-center gap-2 min-w-0 justify-end">
+                <SymbolThumb
+                  symbol={parent?.symbol}
+                  name={categoryName}
+                  size="sm"
+                />
+                <span className="text-xs font-medium text-slate-900 truncate text-right">
+                  {categoryName}
+                </span>
+              </div>
+              {subcategoryName ? (
+                <div className="flex items-center gap-2 min-w-0 justify-end">
+                  <SymbolThumb
+                    symbol={child?.symbol}
+                    name={subcategoryName}
+                    size="sm"
+                  />
+                  <span className="text-xs font-medium text-slate-700 truncate text-right">
+                    {subcategoryName}
+                  </span>
+                </div>
+              ) : null}
             </div>
           );
         })}

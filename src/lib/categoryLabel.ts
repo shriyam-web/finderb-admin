@@ -78,6 +78,24 @@ function namesEqual(a: string, b: string) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+function namedCategories(categories: CategoryRef[], name: string) {
+  return categories.filter((c) => namesEqual(c.name, name));
+}
+
+function pickNamedCategory(
+  categories: CategoryRef[],
+  name: string,
+  preferLevels: Array<0 | 1 | 2>,
+): CategoryRef | null {
+  const matches = namedCategories(categories, name);
+  if (!matches.length) return null;
+  for (const level of preferLevels) {
+    const hit = matches.find((c) => inferCategoryLevel(c, categories) === level);
+    if (hit) return hit;
+  }
+  return matches[0];
+}
+
 /** Resolve stored label → parent + optional child category rows. */
 export function matchCategoriesFromLabel(
   label: string | null | undefined,
@@ -86,32 +104,26 @@ export function matchCategoriesFromLabel(
   const { parent: parentName, child: childName } = parseCategoryLabel(label);
   if (!parentName) return { parent: null, child: null };
 
-  const parents = categories.filter((c) => !c.parent_id);
-  const byParentId = (parentId: string) =>
-    categories.filter((c) => c.parent_id === parentId);
-
-  // Exact "Parent › Child"
+  // Exact "Parent › Child". Level-1 categories can sit under a group, so do not
+  // require parent_id to be empty.
   if (childName) {
-    const parent = parents.find((p) => namesEqual(p.name, parentName)) || null;
+    const parent = pickNamedCategory(categories, parentName, [1, 0, 2]);
     if (parent) {
       const child =
-        byParentId(parent.id).find((c) => namesEqual(c.name, childName)) ||
-        null;
+        categories.find(
+          (c) => c.parent_id === parent.id && namesEqual(c.name, childName),
+        ) || pickNamedCategory(categories, childName, [2, 1]);
       return { parent, child };
     }
   }
 
-  // Exact parent-only
-  const exactParent = parents.find((p) => namesEqual(p.name, parentName));
-  if (exactParent) return { parent: exactParent, child: null };
-
-  // Legacy: label is a child name only
-  const childOnly = categories.find(
-    (c) => c.parent_id && namesEqual(c.name, parentName),
-  );
-  if (childOnly) {
-    const parent = categories.find((c) => c.id === childOnly.parent_id) || null;
-    return { parent, child: childOnly };
+  const exact = pickNamedCategory(categories, parentName, [1, 0, 2]);
+  if (exact) {
+    if (inferCategoryLevel(exact, categories) === 2) {
+      const parent = categories.find((c) => c.id === exact.parent_id) || null;
+      return { parent, child: exact };
+    }
+    return { parent: exact, child: null };
   }
 
   return { parent: null, child: null };
