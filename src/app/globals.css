@@ -6181,6 +6181,54 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   border: 1px solid #e2e8f0;
 }
 
+.merchant-table tbody tr:nth-child(odd) td {
+  background: #ffffff;
+}
+
+.merchant-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.merchant-table tbody tr:hover td {
+  background: #fff7ed;
+}
+
+.merchant-table.admin-table-pin tbody tr:nth-child(odd) td:first-child {
+  background: #ffffff;
+}
+
+.merchant-table.admin-table-pin tbody tr:nth-child(even) td:first-child {
+  background: #f8fafc;
+}
+
+.merchant-table.admin-table-pin tbody tr:hover td:first-child {
+  background: #fff7ed;
+}
+
+.merchant-table tbody tr.bg-amber-50 td,
+.merchant-table.admin-table-pin tbody tr.bg-amber-50 td:first-child {
+  background: #fffbeb;
+}
+
+.merchant-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #fed7aa;
+  border-radius: 6px;
+  background: #fff7ed;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #c2410c;
+  text-decoration: none;
+}
+
+.merchant-profile-link:hover {
+  background: #ffedd5;
+  text-decoration: none;
+}
+
 .merchant-action-btn {
   display: inline-flex;
   height: 28px;
@@ -6217,4 +6265,25 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #141414;
   border-color: rgba(248, 250, 252, 0.18);
   color: #f8fafc;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(odd) td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(odd) td:first-child {
+  background: #111827 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(even) td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(even) td:first-child {
+  background: #1a2332 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:hover td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:hover td:first-child {
+  background: #1e293b !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-profile-link {
+  border-color: rgba(251, 146, 60, 0.45);
+  background: rgba(251, 146, 60, 0.12);
+  color: #fdba74;
 }

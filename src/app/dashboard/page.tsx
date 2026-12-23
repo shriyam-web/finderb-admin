@@ -173,9 +173,11 @@ import {
 import {
   Check,
   Clock,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
+  Pencil,
   Trash2,
   X,
 } from "lucide-react";
@@ -7447,9 +7449,11 @@ function MerchantsContent({
                               })}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[11px] font-medium text-orange-700 hover:underline"
+                              className="merchant-profile-link"
+                              title="Open public profile"
                             >
                               Profile
+                              <ExternalLink className="h-3 w-3" />
                             </a>
                           </div>
                           {canManage && visiblePasswords[merchant.id] ? (
@@ -7550,7 +7554,7 @@ function MerchantsContent({
                             label="Open details"
                             onClick={() => handleViewMerchant(merchant.id)}
                           >
-                            <Eye className="h-3.5 w-3.5" />
+                            <Pencil className="h-3.5 w-3.5" />
                           </MerchantActionButton>
                           {canManage ? (
                             <>
@@ -7655,9 +7659,11 @@ function MerchantsContent({
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[11px] font-medium text-orange-700 hover:underline"
+                            className="merchant-profile-link"
+                            title="Open public profile"
                           >
                             Profile
+                            <ExternalLink className="h-3 w-3" />
                           </a>
                         </div>
                         </div>
@@ -7692,7 +7698,7 @@ function MerchantsContent({
                     <td className="text-right">
                       <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                         <MerchantActionButton label="Open details" onClick={() => handleViewMerchant(req.id)}>
-                          <Eye className="h-3.5 w-3.5" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </MerchantActionButton>
                         {canManage ? (
                           <>
@@ -7797,7 +7803,7 @@ function MerchantsContent({
                     <td className="text-right">
                       <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                         <MerchantActionButton label="Open details" onClick={() => handleViewMerchant(req.id)}>
-                          <Eye className="h-3.5 w-3.5" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </MerchantActionButton>
                         {canManage ? (
                           <>
