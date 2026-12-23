@@ -6422,6 +6422,22 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #ef4444;
 }
 
+.merchant-status-dot {
+  display: inline-block;
+  height: 0.5rem;
+  width: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+
+.merchant-status-dot.is-active {
+  background: #16a34a;
+}
+
+.merchant-status-dot.is-inactive {
+  background: #dc2626;
+}
+
 .merchant-whatsapp-mark {
   display: inline-flex;
   height: 0.95rem;

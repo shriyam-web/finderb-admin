@@ -7725,7 +7725,13 @@ function MerchantsContent({
                         <MerchantKycMark kycVerified={merchant.kycVerified} />
                       </td>
                       <td className="whitespace-nowrap text-slate-700">
-                        {merchant.status || "Active"}
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className={`merchant-status-dot ${(merchant.status || "Active").toLowerCase() === "active" ? "is-active" : "is-inactive"}`}
+                            aria-hidden
+                          />
+                          {merchant.status || "Active"}
+                        </span>
                       </td>
                       <td className="whitespace-nowrap text-slate-600">
                         {onboardSourceLabel(merchant.onboardSource)}
