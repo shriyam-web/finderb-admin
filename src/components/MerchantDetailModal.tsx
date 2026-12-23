@@ -1410,7 +1410,13 @@ export default function MerchantDetailModal({
                       {display.businessName || display.fullName}
                     </h2>
                     {display.isFinderBVerified && (
-                      <Chip tone="success">Verified</Chip>
+                      <span
+                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-semibold text-white"
+                        title="FinderB verified"
+                        aria-label="FinderB verified"
+                      >
+                        ✓
+                      </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">

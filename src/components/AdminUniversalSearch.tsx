@@ -13,6 +13,7 @@ import {
 } from "../lib/adminSearch";
 import Momo, { type MomoMood } from "./Momo";
 import { adminTabLabel } from "../lib/adminTabCatalog";
+import { displayAccountEmail } from "../lib/syntheticLoginEmail";
 
 type Row = Record<string, unknown>;
 
@@ -122,7 +123,7 @@ export default function AdminUniversalSearch({
           focusKind: "user",
           tab: "Users",
           title: name,
-          subtitle: [text(user, "email"), text(user, "phone")].filter(Boolean).join(" · "),
+          subtitle: [displayAccountEmail(text(user, "email")), text(user, "phone")].filter(Boolean).join(" · "),
           targetId: id,
           extra: [text(user, "email"), text(user, "phone"), id, text(user, "authProvider")],
         }),

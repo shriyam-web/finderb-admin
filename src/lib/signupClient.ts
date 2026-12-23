@@ -29,3 +29,11 @@ export function signupClientLabel(value: unknown): string {
   if (client === "mobile") return "Mobile app";
   return "Not recorded";
 }
+
+export function signupClientSourceLabel(value: unknown): string {
+  const client =
+    value && typeof value === "object" ? readSignupClient(value) : normalizeSignupClient(value);
+  if (client === "website") return "Website";
+  if (client === "mobile") return "App";
+  return "Not recorded";
+}

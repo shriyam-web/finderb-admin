@@ -177,6 +177,16 @@ const WHATS_NEW_SEEDS: Array<{
   published_at: string;
 }> = [
   {
+    title: "Merchants show profile completion and verification",
+    body: "Open Merchants. Each business name now shows a profile completion meter and percent. A FinderB verified listing shows a tick beside the name.\n\nThe Verified column works like Users. A chip appears for each check that is done: Email, Phone, WhatsApp, Owner, and KYC. WhatsApp also counts when it is the same number as a verified phone. If none of those are verified, the row says Not verified.\n\nSigned up from shows Website or App when that was recorded. Action buttons use icons. Deactivate takes a live listing offline. Starter listings show — under Valid until, because there is no paid plan.",
+    published_at: "2026-12-23T22:34:00+05:30",
+  },
+  {
+    title: "Phone sign-in accounts can show a placeholder email",
+    body: "A user who signed in with a phone number, Truecaller, or WhatsApp may have a stored placeholder such as 98xxxxxxxx@phone.finderb.local or @whatsapp.finderb.local.\n\nThat address is a unique placeholder, not a real inbox. FinderB stores it so every account still has an email key.\n\nThe website and the app no longer treat that placeholder as a filled email. Enquiry forms, ownership requests, job applications, and account deletion now leave the email empty so the person can add a real inbox.\n\nUsers table and the user details window now hide that placeholder. If there is no real email, the Email field shows —. The Users column that used to say Signed in now says Signed up with.",
+    published_at: "2026-12-23T22:28:00+05:30",
+  },
+  {
     title: "Paid rankings and category banners",
     body: "Businesses can now ask for two paid placements from Growth on the website and in the business app.\n\nSponsored ranking. Each category has three spots, #1, #2 and #3. Home screen listings and category or search results are set separately. A business stays in the exact spot you assign. The other listings keep the normal order. A Sponsored label shows on the card only while that placement is active, and it comes off when the placement expires or is removed. The same business is not put in two spots of one list unless you allow it.\n\nCategory banners. A category page can show up to three active banners at once. They rotate at the top of the page, including when someone opens the category from Explore. Each banner opens one business profile and always shows Sponsored. A fourth active banner is refused.\n\nYou assign both from Categories. Pick the category, the business, and for rankings choose Home or Category and search. Banners need an image and the business the banner should open. Empty spots leave the normal listing alone.\n\nEnquiries land in Paid Positioning Requests, under Requests. The tab is split into Sponsored rankings and Category banners. Each card shows the business name, its category, city, phone, the placement they asked for, and their note. Mark it new, contacted, or closed.",
     published_at: "2026-12-10T06:00:00+05:30",
@@ -376,6 +386,8 @@ async function ensureWhatsNewSeeds(): Promise<void> {
   const patchTitles = [
     "Four new sidebar queues",
     "Business Promotions is a new tab under Payments",
+    "Phone sign-in accounts can show a placeholder email",
+    "Merchants show profile completion and verification",
   ];
   const storedPatches = await adminGet(
     `admin_whats_new?select=title,body&title=in.(${encodeURIComponent(patchTitles.map((title) => `"${title}"`).join(","))})`,
@@ -399,6 +411,24 @@ async function ensureWhatsNewSeeds(): Promise<void> {
       "PATCH",
       `admin_whats_new?title=eq.${encodeURIComponent(promo.title)}`,
       { body: promo.body, published_at: promo.published_at },
+    );
+  }
+  const placeholder = WHATS_NEW_SEEDS.find((item) => item.title === "Phone sign-in accounts can show a placeholder email");
+  const storedPlaceholder = placeholder ? storedByTitle.get(placeholder.title) : undefined;
+  if (placeholder && storedPlaceholder && storedPlaceholder !== placeholder.body) {
+    await adminSend(
+      "PATCH",
+      `admin_whats_new?title=eq.${encodeURIComponent(placeholder.title)}`,
+      { body: placeholder.body },
+    );
+  }
+  const merchants = WHATS_NEW_SEEDS.find((item) => item.title === "Merchants show profile completion and verification");
+  const storedMerchants = merchants ? storedByTitle.get(merchants.title) : undefined;
+  if (merchants && storedMerchants && storedMerchants !== merchants.body) {
+    await adminSend(
+      "PATCH",
+      `admin_whats_new?title=eq.${encodeURIComponent(merchants.title)}`,
+      { body: merchants.body },
     );
   }
 }

@@ -6143,3 +6143,78 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .admin-activity-diff {
   color: #e2e8f0 !important;
 }
+
+.merchant-tab,
+.merchant-tab * {
+  font-family: var(--font-sans-ui), Inter, system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+.merchant-tab {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.merchant-tab .admin-page-title,
+.merchant-tab .merchant-name-btn {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.merchant-tab .admin-table-compact th {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.merchant-tab .admin-table-compact td,
+.merchant-tab .admin-badge,
+.merchant-tab .admin-mono {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.merchant-table th,
+.merchant-table td {
+  border: 1px solid #e2e8f0;
+}
+
+.merchant-action-btn {
+  display: inline-flex;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #334155;
+}
+
+.merchant-action-btn:hover {
+  background: #f8fafc;
+}
+
+.merchant-action-btn-primary {
+  border-color: #fdba74;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.merchant-action-btn-danger {
+  border-color: #fecdd3;
+  color: #be123c;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table th,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table td {
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-action-btn {
+  background: #141414;
+  border-color: rgba(248, 250, 252, 0.18);
+  color: #f8fafc;
+}

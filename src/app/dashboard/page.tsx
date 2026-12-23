@@ -12,6 +12,7 @@ import {
   useCallback,
   useMemo,
   useRef,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { createClient } from "../../../utils/supabase/client";
@@ -94,6 +95,7 @@ import {
   PASSWORD_HASHED_DISPLAY,
 } from "../../lib/passwordDisplay";
 import { isPlaceholderEmail } from "../../lib/placeholderEmail";
+import { displayAccountEmail, displayUserEmail } from "../../lib/syntheticLoginEmail";
 import type { MerchantRequest } from "../../lib/merchantRequest";
 import { getBusinessProfileUrl } from "../../lib/site";
 import { requestListingLiveEmail } from "../../lib/requestListingLiveEmail";
@@ -165,8 +167,18 @@ import {
 import {
   readSignupClient,
   signupClientLabel,
+  signupClientSourceLabel,
   type SignupClient,
 } from "../../lib/signupClient";
+import {
+  Check,
+  Clock,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Trash2,
+  X,
+} from "lucide-react";
 import { byOldestWait, waitingLabel } from "../../lib/waitingLabel";
 import { ADMIN_PANEL_REFRESH } from "../../lib/adminPanelRefresh";
 import { clearAdminFloatingPositions } from "../../lib/adminFabPosition";
@@ -411,18 +423,53 @@ function MerchantVerifiedChips({
   );
 }
 
-function ProfileCompletionBadge({ percent }: { percent?: number }) {
+function ProfileCompletionMeter({ percent }: { percent?: number }) {
   const value = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
-  const tone =
-    value >= 90
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-      : value >= 70
-        ? "border-amber-200 bg-amber-50 text-amber-800"
-        : "border-slate-200 bg-slate-100 text-slate-600";
+  const fill =
+    value >= 90 ? "bg-emerald-500" : value >= 70 ? "bg-amber-500" : "bg-slate-400";
   return (
-    <span className={`admin-badge whitespace-nowrap text-[10px] ${tone}`} title={`Profile ${value}% complete`}>
-      {value}%
+    <span className="inline-flex items-center gap-1.5" title={`Profile ${value}% complete`}>
+      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
+        <span className={`block h-full rounded-full ${fill}`} style={{ width: `${value}%` }} />
+      </span>
+      <span className="tabular-nums text-slate-600">{value}%</span>
     </span>
+  );
+}
+
+function FinderBVerifiedTick() {
+  return (
+    <span
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white"
+      title="FinderB verified"
+      aria-label="FinderB verified"
+    >
+      <Check className="h-2.5 w-2.5" strokeWidth={3} />
+    </span>
+  );
+}
+
+function MerchantActionButton({
+  label,
+  onClick,
+  tone = "neutral",
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  tone?: "neutral" | "primary" | "danger";
+  children: ReactNode;
+}) {
+  const cls =
+    tone === "primary"
+      ? "merchant-action-btn merchant-action-btn-primary"
+      : tone === "danger"
+        ? "merchant-action-btn merchant-action-btn-danger"
+        : "merchant-action-btn";
+  return (
+    <button type="button" className={cls} title={label} aria-label={label} onClick={onClick}>
+      {children}
+    </button>
   );
 }
 
@@ -2441,6 +2488,7 @@ export default function Dashboard() {
         createdAt: new Date().toISOString(),
         hasViewablePassword: false,
         onboardSource: req.onboardSource,
+        signupClient: req.signupClient,
         profilePictureUrl: req.profilePictureUrl || null,
         profileCompletionPercent: req.profileCompletionPercent,
         emailVerified: req.emailVerified,
@@ -5506,7 +5554,7 @@ function UsersContent({
                 <th>User</th>
                 <th>Email</th>
                 <th>Phone</th>
-                <th>Signed in</th>
+                <th>Signed up with</th>
                 <th>Signed up from</th>
                 <th>Verified</th>
                 <th>Joined</th>
@@ -5515,7 +5563,10 @@ function UsersContent({
               </tr>
             </thead>
             <tbody>
-              {pagedUsers.map((user) => (
+              {pagedUsers.map((user) => {
+                const realEmail = displayAccountEmail(user.email);
+                const emailVerified = Boolean(realEmail && user.emailVerified);
+                return (
                 <tr key={user.id} id={`admin-focus-${user.id}`}>
                   <td>
                     <div className="flex items-center gap-3 min-w-[180px]">
@@ -5537,7 +5588,7 @@ function UsersContent({
                   </td>
                   <td>
                     <p className="max-w-[220px] truncate text-sm text-slate-700">
-                      {user.email || "—"}
+                      {displayUserEmail(user.email)}
                     </p>
                   </td>
                   <td className="whitespace-nowrap">{user.phone || "—"}</td>
@@ -5549,13 +5600,13 @@ function UsersContent({
                   </td>
                   <td>
                     <div className="flex flex-wrap gap-1">
-                      {user.emailVerified ? (
+                      {emailVerified ? (
                         <span className="admin-badge border-emerald-200 bg-emerald-50 text-emerald-800">Email</span>
                       ) : null}
                       {user.phoneVerified ? (
                         <span className="admin-badge border-sky-200 bg-sky-50 text-sky-800">Phone</span>
                       ) : null}
-                      {!user.emailVerified && !user.phoneVerified ? (
+                      {!emailVerified && !user.phoneVerified ? (
                         <span className="text-xs text-slate-400">Not verified</span>
                       ) : null}
                     </div>
@@ -5615,7 +5666,8 @@ function UsersContent({
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {filteredUsers.length === 0 && (
                 <tr>
                   <td colSpan={canManage ? 9 : 8} className="admin-empty">
@@ -5671,11 +5723,11 @@ function UsersContent({
               {(
                 [
                   ["User ID", selectedUser.id],
-                  ["Email", selectedUser.email || "—"],
+                  ["Email", displayUserEmail(selectedUser.email)],
                   ["Phone", selectedUser.phone || "—"],
-                  ["Signed in with", selectedUser.authProvider || "Email"],
+                  ["Signed up with", selectedUser.authProvider || "Email"],
                   ["Signed up from", signupClientLabel(selectedUser.signupClient)],
-                  ["Email verified", selectedUser.emailVerified ? "Yes" : "No"],
+                  ["Email verified", displayAccountEmail(selectedUser.email) ? (selectedUser.emailVerified ? "Yes" : "No") : "—"],
                   ["Phone verified", selectedUser.phoneVerified ? "Yes" : "No"],
                   ["Joined", selectedUser.createdAt ? formatDateTimeInr(selectedUser.createdAt) : "—"],
                 ] as const
@@ -6600,7 +6652,11 @@ function MerchantsContent({
     if (newStatus === "Active") {
       void requestListingLiveEmail(adminSession?.id, id);
     }
-    toast(`Listing status changed to ${newStatus}`, "success", "15m");
+    toast(
+      newStatus === "Active" ? "Listing activated" : "Listing deactivated",
+      "success",
+      "15m",
+    );
   };
 
   const toggleFinderBVerified = async (id: string, currentStatus: boolean) => {
@@ -7285,7 +7341,7 @@ function MerchantsContent({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="merchant-tab space-y-4">
       <div className="admin-page-header">
         <div>
           <h1 className="admin-page-title">Merchants</h1>
@@ -7336,17 +7392,17 @@ function MerchantsContent({
         <div className="admin-card overflow-hidden">
           {toolbar}
           <div className="admin-table-wrap">
-            <table className="admin-table admin-table-compact admin-table-pin">
+            <table className="admin-table admin-table-compact admin-table-pin merchant-table">
               <thead>
                 <tr>
                   <th>Business</th>
                   <th>Contact</th>
                   <th>Location</th>
                   <th>Category</th>
-                  <th>Profile %</th>
                   <th>Verified</th>
                   <th>Status</th>
                   <th>Origin</th>
+                  <th>Signed up from</th>
                   {isDeveloper ? <th>2FA</th> : null}
                   <th>Listed</th>
                   {canViewFinancialData && <th>Plan</th>}
@@ -7373,9 +7429,10 @@ function MerchantsContent({
                             >
                               {merchant.name}
                             </button>
-                            {merchant.isFinderBVerified ? (
-                              <span className="admin-badge shrink-0 border-emerald-200 bg-emerald-50 text-[10px] text-emerald-800">Verified</span>
-                            ) : null}
+                            {merchant.isFinderBVerified ? <FinderBVerifiedTick /> : null}
+                          </div>
+                          <div className="mt-1">
+                            <ProfileCompletionMeter percent={merchant.profileCompletionPercent} />
                           </div>
                           <div className="mt-0.5 flex items-center gap-2">
                             {merchant.registrationNumber ? (
@@ -7416,9 +7473,6 @@ function MerchantsContent({
                       <td className="whitespace-nowrap text-slate-600">{location || "—"}</td>
                       <td className="whitespace-nowrap text-slate-700">{merchant.category}</td>
                       <td>
-                        <ProfileCompletionBadge percent={merchant.profileCompletionPercent} />
-                      </td>
-                      <td>
                         <MerchantVerifiedChips
                           emailVerified={merchant.emailVerified}
                           mobileVerified={merchant.mobileVerified}
@@ -7432,9 +7486,11 @@ function MerchantsContent({
                           {merchant.status || "Active"}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap text-xs text-slate-600">
-                        <div>{onboardSourceLabel(merchant.onboardSource)}</div>
-                        <div className="text-[10px] text-slate-400">{signupClientLabel(merchant.signupClient)}</div>
+                      <td className="whitespace-nowrap text-slate-600">
+                        {onboardSourceLabel(merchant.onboardSource)}
+                      </td>
+                      <td className="whitespace-nowrap text-slate-600">
+                        {signupClientSourceLabel(merchant.signupClient)}
                       </td>
                       {isDeveloper ? (
                         <td className="whitespace-nowrap text-xs">
@@ -7458,10 +7514,10 @@ function MerchantsContent({
                             </span>
                           </td>
                           <td className={`whitespace-nowrap ${isStarterPlanId(merchant.selectedPlan) ? "text-slate-400" : expiry.cls}`}>
-                            {isStarterPlanId(merchant.selectedPlan) ? "No expiry" : (
+                            {isStarterPlanId(merchant.selectedPlan) ? "—" : (
                               <>
                                 {merchant.validUntil}
-                                {expiry.note ? <span className="ml-1.5 text-[10px]">{expiry.note}</span> : null}
+                                {expiry.note ? <span className="ml-1.5">{expiry.note}</span> : null}
                               </>
                             )}
                           </td>
@@ -7470,8 +7526,8 @@ function MerchantsContent({
                       <td className="text-right">
                         <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                           {canManage && merchant.hasViewablePassword ? (
-                            <button
-                              type="button"
+                            <MerchantActionButton
+                              label={visiblePasswords[merchant.id] ? "Hide password" : "Show password"}
                               onClick={() => {
                                 if (visiblePasswords[merchant.id]) {
                                   setVisiblePasswords((p) => {
@@ -7486,34 +7542,31 @@ function MerchantsContent({
                                   });
                                 }
                               }}
-                              className="admin-btn-secondary text-[11px] !py-1 !px-2.5"
                             >
-                              {visiblePasswords[merchant.id] ? "Hide" : "Password"}
-                            </button>
+                              {visiblePasswords[merchant.id] ? <EyeOff className="h-3.5 w-3.5" /> : <KeyRound className="h-3.5 w-3.5" />}
+                            </MerchantActionButton>
                           ) : null}
-                          <button
-                            type="button"
+                          <MerchantActionButton
+                            label="Open details"
                             onClick={() => handleViewMerchant(merchant.id)}
-                            className="admin-btn-secondary text-[11px] !py-1 !px-2.5"
                           >
-                            Details
-                          </button>
+                            <Eye className="h-3.5 w-3.5" />
+                          </MerchantActionButton>
                           {canManage ? (
                             <>
-                              <button
-                                type="button"
+                              <MerchantActionButton
+                                label={merchant.status === "Active" ? "Deactivate listing" : "Activate listing"}
                                 onClick={() => toggleMerchantStatus(merchant.id, merchant.status)}
-                                className="admin-btn-secondary text-[11px] !py-1 !px-2.5"
                               >
-                                {merchant.status === "Active" ? "Pause" : "Activate"}
-                              </button>
-                              <button
-                                type="button"
+                                {merchant.status === "Active" ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                              </MerchantActionButton>
+                              <MerchantActionButton
+                                label="Delete listing"
+                                tone="danger"
                                 onClick={() => handleDeleteMerchant(merchant.id)}
-                                className="admin-btn-danger text-[11px] !py-1 !px-2.5"
                               >
-                                Delete
-                              </button>
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </MerchantActionButton>
                             </>
                           ) : null}
                         </div>
@@ -7552,16 +7605,16 @@ function MerchantsContent({
         <div className="admin-card overflow-hidden">
           {toolbar}
           <div className="admin-table-wrap">
-            <table className="admin-table admin-table-compact admin-table-pin">
+            <table className="admin-table admin-table-compact admin-table-pin merchant-table">
               <thead>
                 <tr>
                   <th>Business</th>
                   <th>Contact</th>
                   <th>Location</th>
                   <th>Category</th>
-                  <th>Profile %</th>
                   <th>Verified</th>
                   <th>Origin</th>
+                  <th>Signed up from</th>
                   <th>Requested</th>
                   <th>Waiting</th>
                   <th className="text-right">Actions</th>
@@ -7586,9 +7639,12 @@ function MerchantsContent({
                         >
                           {req.name}
                         </button>
+                        <div className="mt-1">
+                          <ProfileCompletionMeter percent={req.profileCompletionPercent} />
+                        </div>
                         <div className="mt-0.5 flex items-center gap-2">
                           {req.registrationNumber ? (
-                            <span className="admin-mono text-[10px] text-slate-400">{req.registrationNumber}</span>
+                            <span className="admin-mono text-slate-400">{req.registrationNumber}</span>
                           ) : null}
                           <a
                             href={getBusinessProfileUrl({
@@ -7617,9 +7673,6 @@ function MerchantsContent({
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
                     <td>
-                      <ProfileCompletionBadge percent={req.profileCompletionPercent} />
-                    </td>
-                    <td>
                       <MerchantVerifiedChips
                         emailVerified={req.emailVerified}
                         mobileVerified={req.mobileVerified}
@@ -7628,31 +7681,33 @@ function MerchantsContent({
                         kycVerified={req.kycVerified}
                       />
                     </td>
-                    <td className="whitespace-nowrap text-xs text-slate-600">
-                      <div>{onboardSourceLabel(req.onboardSource)}</div>
-                      <div className="text-[10px] text-slate-400">{signupClientLabel(req.signupClient)}</div>
+                    <td className="whitespace-nowrap text-slate-600">
+                      {onboardSourceLabel(req.onboardSource)}
+                    </td>
+                    <td className="whitespace-nowrap text-slate-600">
+                      {signupClientSourceLabel(req.signupClient)}
                     </td>
                     <td className="whitespace-nowrap tabular-nums text-slate-600">{req.date}</td>
                     <td className="whitespace-nowrap text-xs text-amber-700">{waitingLabel(req.createdAt) || "Just now"}</td>
                     <td className="text-right">
                       <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        <button type="button" onClick={() => handleViewMerchant(req.id)} className="admin-btn-secondary text-[11px] !py-1 !px-2.5">
-                          Details
-                        </button>
+                        <MerchantActionButton label="Open details" onClick={() => handleViewMerchant(req.id)}>
+                          <Eye className="h-3.5 w-3.5" />
+                        </MerchantActionButton>
                         {canManage ? (
                           <>
-                            <button type="button" onClick={() => handleApprove(req)} className="admin-btn-primary text-[11px] !py-1 !px-2.5">
-                              Approve
-                            </button>
-                            <button type="button" onClick={() => openMerchantDecision(req.id, req.name, "snooze")} className="admin-btn-secondary text-[11px] !py-1 !px-2.5">
-                              😴 Snooze
-                            </button>
-                            <button type="button" onClick={() => handleReject(req.id, req.name)} className="admin-btn-danger text-[11px] !py-1 !px-2.5">
-                              Reject
-                            </button>
-                            <button type="button" onClick={() => handleDeleteMerchant(req.id)} className="admin-btn-danger text-[11px] !py-1 !px-2.5">
-                              Delete
-                            </button>
+                            <MerchantActionButton label="Approve listing" tone="primary" onClick={() => handleApprove(req)}>
+                              <Check className="h-3.5 w-3.5" />
+                            </MerchantActionButton>
+                            <MerchantActionButton label="Snooze listing" onClick={() => openMerchantDecision(req.id, req.name, "snooze")}>
+                              <Clock className="h-3.5 w-3.5" />
+                            </MerchantActionButton>
+                            <MerchantActionButton label="Reject listing" tone="danger" onClick={() => handleReject(req.id, req.name)}>
+                              <X className="h-3.5 w-3.5" />
+                            </MerchantActionButton>
+                            <MerchantActionButton label="Delete listing" tone="danger" onClick={() => handleDeleteMerchant(req.id)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </MerchantActionButton>
                           </>
                         ) : null}
                       </div>
@@ -7690,15 +7745,15 @@ function MerchantsContent({
         <div className="admin-card overflow-hidden">
           {toolbar}
           <div className="admin-table-wrap">
-            <table className="admin-table admin-table-compact admin-table-pin">
+            <table className="admin-table admin-table-compact admin-table-pin merchant-table">
               <thead>
                 <tr>
                   <th>Business</th>
                   <th>Contact</th>
                   <th>Location</th>
                   <th>Category</th>
-                  <th>Profile %</th>
                   <th>Verified</th>
+                  <th>Signed up from</th>
                   <th>Reason</th>
                   <th>Snoozed</th>
                   <th className="text-right">Actions</th>
@@ -7710,17 +7765,19 @@ function MerchantsContent({
                     <td>
                       <div className="flex items-center gap-2.5">
                         <PersonFace name={req.name} photoUrl={req.profilePictureUrl} />
-                        <button type="button" className="merchant-name-btn" onClick={() => handleViewMerchant(req.id)}>
-                          {req.name}
-                        </button>
+                        <div className="min-w-0">
+                          <button type="button" className="merchant-name-btn" onClick={() => handleViewMerchant(req.id)}>
+                            {req.name}
+                          </button>
+                          <div className="mt-1">
+                            <ProfileCompletionMeter percent={req.profileCompletionPercent} />
+                          </div>
+                        </div>
                       </div>
                     </td>
-                    <td className="max-w-[200px] truncate text-sm text-slate-700">{req.email || "—"}</td>
+                    <td className="max-w-[200px] truncate text-slate-700">{req.email || "—"}</td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
-                    <td>
-                      <ProfileCompletionBadge percent={req.profileCompletionPercent} />
-                    </td>
                     <td>
                       <MerchantVerifiedChips
                         emailVerified={req.emailVerified}
@@ -7730,23 +7787,26 @@ function MerchantsContent({
                         kycVerified={req.kycVerified}
                       />
                     </td>
+                    <td className="whitespace-nowrap text-slate-600">
+                      {signupClientSourceLabel(req.signupClient)}
+                    </td>
                     <td className="max-w-[240px] text-xs text-slate-600">{req.holdReason || "—"}</td>
                     <td className="whitespace-nowrap text-xs text-slate-500">
                       {req.holdAt ? formatDateInr(req.holdAt) : "—"}
                     </td>
                     <td className="text-right">
                       <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        <button type="button" onClick={() => handleViewMerchant(req.id)} className="admin-btn-secondary text-[11px] !py-1 !px-2.5">
-                          Details
-                        </button>
+                        <MerchantActionButton label="Open details" onClick={() => handleViewMerchant(req.id)}>
+                          <Eye className="h-3.5 w-3.5" />
+                        </MerchantActionButton>
                         {canManage ? (
                           <>
-                            <button type="button" onClick={() => void handleActivateIgnored(req)} className="admin-btn-primary text-[11px] !py-1 !px-2.5">
-                              Activate
-                            </button>
-                            <button type="button" onClick={() => handleReject(req.id, req.name)} className="admin-btn-danger text-[11px] !py-1 !px-2.5">
-                              Reject
-                            </button>
+                            <MerchantActionButton label="Activate listing" tone="primary" onClick={() => void handleActivateIgnored(req)}>
+                              <Check className="h-3.5 w-3.5" />
+                            </MerchantActionButton>
+                            <MerchantActionButton label="Reject listing" tone="danger" onClick={() => handleReject(req.id, req.name)}>
+                              <X className="h-3.5 w-3.5" />
+                            </MerchantActionButton>
                           </>
                         ) : null}
                       </div>
