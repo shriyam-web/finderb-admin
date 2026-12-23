@@ -28,6 +28,7 @@ import {
   type ProfileCompletionBand,
 } from "../../lib/loadMerchantBadges";
 import ProfileCompletionMeter from "../../components/ProfileCompletionMeter";
+import ResizableMerchantTable from "../../components/ResizableMerchantTable";
 import { isListingIgnored, saveListingDecision } from "../../lib/listingDecision";
 import { uploadAdminImage } from "../../utils/cloudinary";
 import { Blog, BlogContent } from "../../components/BlogContent";
@@ -7634,7 +7635,7 @@ function MerchantsContent({
         <div className="admin-card overflow-hidden">
           {toolbar}
           <div className="admin-table-wrap">
-            <table className="admin-table admin-table-compact admin-table-pin merchant-table">
+            <ResizableMerchantTable id="active" className="admin-table admin-table-compact admin-table-pin merchant-table">
               <thead>
                 <tr>
                   <th>Business</th>
@@ -7826,7 +7827,7 @@ function MerchantsContent({
                   </tr>
                 ) : null}
               </tbody>
-            </table>
+            </ResizableMerchantTable>
           </div>
           <PaginationFooter
             total={filteredActiveMerchants.length}
@@ -7842,7 +7843,7 @@ function MerchantsContent({
         <div className="admin-card overflow-hidden">
           {toolbar}
           <div className="admin-table-wrap">
-            <table className="admin-table admin-table-compact admin-table-pin merchant-table">
+            <ResizableMerchantTable id="pending" className="admin-table admin-table-compact admin-table-pin merchant-table">
               <thead>
                 <tr>
                   <th>Business</th>
@@ -7970,7 +7971,7 @@ function MerchantsContent({
                   </tr>
                 ) : null}
               </tbody>
-            </table>
+            </ResizableMerchantTable>
           </div>
           <PaginationFooter
             total={filteredMerchantRequests.length}
@@ -7986,7 +7987,7 @@ function MerchantsContent({
         <div className="admin-card overflow-hidden">
           {toolbar}
           <div className="admin-table-wrap">
-            <table className="admin-table admin-table-compact admin-table-pin merchant-table">
+            <ResizableMerchantTable id="ignored" className="admin-table admin-table-compact admin-table-pin merchant-table">
               <thead>
                 <tr>
                   <th>Business</th>
@@ -8068,7 +8069,7 @@ function MerchantsContent({
                   </tr>
                 ) : null}
               </tbody>
-            </table>
+            </ResizableMerchantTable>
           </div>
           <PaginationFooter
             total={filteredIgnoredRequests.length}

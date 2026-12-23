@@ -6422,6 +6422,61 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #ef4444;
 }
 
+.merchant-table th {
+  position: relative;
+}
+
+.merchant-table.admin-table-pin th:first-child {
+  position: sticky;
+}
+
+.merchant-col-resizer {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  z-index: 6;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.merchant-col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.merchant-col-resizer:hover::after,
+.merchant-col-resizer.is-active::after {
+  background: #f97316;
+}
+
+.merchant-table.is-resized th,
+.merchant-table.is-resized td {
+  overflow: hidden;
+}
+
+.merchant-table.is-resized td .min-w-\[190px\],
+.merchant-table.is-resized td .min-w-\[180px\],
+.merchant-table.is-resized td .min-w-\[170px\],
+.merchant-table.is-resized td .min-w-\[150px\],
+.merchant-table.is-resized .merchant-category-stack {
+  min-width: 0 !important;
+  max-width: 100%;
+}
+
+.merchant-table.is-resized td p,
+.merchant-table.is-resized td .merchant-name-btn {
+  max-width: 100%;
+}
+
 .merchant-status-dot {
   display: inline-block;
   height: 0.5rem;
