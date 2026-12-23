@@ -427,14 +427,20 @@ function MerchantVerifiedChips({
 
 function ProfileCompletionMeter({ percent }: { percent?: number }) {
   const value = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
-  const fill =
-    value >= 90 ? "bg-emerald-500" : value >= 70 ? "bg-amber-500" : "bg-slate-400";
+  const tone =
+    value >= 90
+      ? { fill: "bg-emerald-800", text: "text-emerald-800" }
+      : value >= 75
+        ? { fill: "bg-emerald-400", text: "text-emerald-600" }
+        : value >= 50
+          ? { fill: "bg-orange-500", text: "text-orange-600" }
+          : { fill: "bg-red-600", text: "text-red-600" };
   return (
     <span className="inline-flex items-center gap-1.5" title={`Profile ${value}% complete`}>
       <span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
-        <span className={`block h-full rounded-full ${fill}`} style={{ width: `${value}%` }} />
+        <span className={`block h-full rounded-full ${tone.fill}`} style={{ width: `${value}%` }} />
       </span>
-      <span className="tabular-nums text-slate-600">{value}%</span>
+      <span className={`tabular-nums ${tone.text}`}>{value}%</span>
     </span>
   );
 }
