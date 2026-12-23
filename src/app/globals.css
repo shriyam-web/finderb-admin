@@ -6403,8 +6403,21 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   color: #cbd5e1;
 }
 
-html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-tab .admin-badge.merchant-verify-missing {
-  background: rgba(148, 163, 184, 0.12) !important;
-  border-color: rgba(148, 163, 184, 0.28) !important;
-  color: #cbd5e1 !important;
+.merchant-verify-mark {
+  display: inline-flex;
+  height: 1rem;
+  width: 1rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #ffffff;
+}
+
+.merchant-verify-mark.is-ok {
+  background: #10b981;
+}
+
+.merchant-verify-mark.is-no {
+  background: #ef4444;
 }

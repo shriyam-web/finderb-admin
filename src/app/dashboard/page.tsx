@@ -405,82 +405,62 @@ function hasMerchantVerificationUpdate(updates: Record<string, unknown>) {
   );
 }
 
-function MerchantVerifiedChips({
-  emailVerified,
-  mobileVerified,
-  whatsappVerified,
-  ownerKycVerified,
-  kycVerified,
-}: {
-  emailVerified?: boolean;
-  mobileVerified?: boolean;
-  whatsappVerified?: boolean;
-  ownerKycVerified?: boolean;
-  kycVerified?: boolean;
-}) {
-  const chips = [
-    {
-      ok: Boolean(emailVerified),
-      done: "Email",
-      missing: "Email missing",
-      doneClass: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    },
-    {
-      ok: Boolean(mobileVerified),
-      done: "Phone",
-      missing: "Phone missing",
-      doneClass: "border-sky-200 bg-sky-50 text-sky-800",
-    },
-    {
-      ok: Boolean(whatsappVerified),
-      done: "WhatsApp",
-      missing: "WhatsApp missing",
-      doneClass: "border-teal-200 bg-teal-50 text-teal-800",
-    },
-    {
-      ok: Boolean(ownerKycVerified),
-      done: "Owner",
-      missing: "Owner pending",
-      doneClass: "border-violet-200 bg-violet-50 text-violet-800",
-    },
-    {
-      ok: Boolean(kycVerified),
-      done: "KYC",
-      missing: "KYC pending",
-      doneClass: "border-indigo-200 bg-indigo-50 text-indigo-800",
-    },
-  ];
+function VerifyMark({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <div className="flex max-w-[240px] flex-wrap gap-1">
-      {chips.map((chip) => (
-        <span
-          key={chip.done}
-          className={`admin-badge text-[10px] ${
-            chip.ok ? chip.doneClass : "merchant-verify-missing border-slate-200 bg-slate-50 text-slate-500"
-          }`}
-        >
-          {chip.ok ? chip.done : chip.missing}
-        </span>
-      ))}
-    </div>
+    <span
+      className={`merchant-verify-mark ${ok ? "is-ok" : "is-no"}`}
+      title={ok ? `${label} verified` : `${label} not verified`}
+      aria-label={ok ? `${label} verified` : `${label} not verified`}
+    >
+      {ok ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : <X className="h-2.5 w-2.5" strokeWidth={3} />}
+    </span>
+  );
+}
+
+function MerchantKycMark({ kycVerified }: { kycVerified?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm text-slate-700">
+      KYC
+      <VerifyMark ok={Boolean(kycVerified)} label="KYC" />
+    </span>
   );
 }
 
 function MerchantContactCell({
   email,
   phone,
+  whatsappNumber,
+  emailVerified,
+  mobileVerified,
+  whatsappVerified,
 }: {
   email: string;
   phone?: string | null;
+  whatsappNumber?: string | null;
+  emailVerified?: boolean;
+  mobileVerified?: boolean;
+  whatsappVerified?: boolean;
 }) {
+  const realEmail = Boolean(email) && !isPlaceholderEmail(email);
+  const whatsappDisplay = whatsappNumber || (whatsappVerified ? phone : null);
   return (
-    <div className="min-w-[150px]">
-      {isPlaceholderEmail(email) ? (
-        <span className="admin-badge border-amber-200 bg-amber-50 text-[10px] text-amber-800">Email missing</span>
-      ) : (
-        <p className="max-w-[200px] truncate text-sm text-slate-700">{email || "—"}</p>
-      )}
-      <p className="mt-0.5 text-xs text-slate-500">{phone || "No phone"}</p>
+    <div className="min-w-[170px] space-y-0.5">
+      <p className="flex items-center gap-1.5">
+        {realEmail ? (
+          <span className="max-w-[200px] truncate text-sm text-slate-700">{email}</span>
+        ) : (
+          <span className="admin-badge border-amber-200 bg-amber-50 text-[10px] text-amber-800">Email missing</span>
+        )}
+        <VerifyMark ok={Boolean(emailVerified) && realEmail} label="Email" />
+      </p>
+      <p className="flex items-center gap-1.5 text-xs text-slate-500">
+        <span>{phone || "No phone"}</span>
+        <VerifyMark ok={Boolean(mobileVerified) && Boolean(phone)} label="Mobile" />
+      </p>
+      <p className="flex items-center gap-1.5 text-xs text-slate-500">
+        <span>{whatsappDisplay || "No WhatsApp"}</span>
+        <VerifyMark ok={Boolean(whatsappVerified) && Boolean(whatsappDisplay)} label="WhatsApp" />
+      </p>
     </div>
   );
 }
@@ -7627,18 +7607,19 @@ function MerchantsContent({
                         </div>
                       </td>
                       <td>
-                        <MerchantContactCell email={merchant.email} phone={merchant.phone} />
+                        <MerchantContactCell
+                          email={merchant.email}
+                          phone={merchant.phone}
+                          whatsappNumber={merchant.whatsappNumber}
+                          emailVerified={merchant.emailVerified}
+                          mobileVerified={merchant.mobileVerified}
+                          whatsappVerified={merchant.whatsappVerified}
+                        />
                       </td>
                       <td className="whitespace-nowrap text-slate-600">{location || "—"}</td>
                       <td className="whitespace-nowrap text-slate-700">{merchant.category}</td>
                       <td>
-                        <MerchantVerifiedChips
-                          emailVerified={merchant.emailVerified}
-                          mobileVerified={merchant.mobileVerified}
-                          whatsappVerified={merchant.whatsappVerified}
-                          ownerKycVerified={merchant.ownerKycVerified}
-                          kycVerified={merchant.kycVerified}
-                        />
+                        <MerchantKycMark kycVerified={merchant.kycVerified} />
                       </td>
                       <td>
                         <span className={`admin-badge ${merchant.status === "Active" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-100 text-slate-600"}`}>
@@ -7828,18 +7809,19 @@ function MerchantsContent({
                       </div>
                     </td>
                     <td>
-                      <MerchantContactCell email={req.email} phone={req.phone} />
+                      <MerchantContactCell
+                        email={req.email}
+                        phone={req.phone}
+                        whatsappNumber={req.whatsappNumber}
+                        emailVerified={req.emailVerified}
+                        mobileVerified={req.mobileVerified}
+                        whatsappVerified={req.whatsappVerified}
+                      />
                     </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
                     <td>
-                      <MerchantVerifiedChips
-                        emailVerified={req.emailVerified}
-                        mobileVerified={req.mobileVerified}
-                        whatsappVerified={req.whatsappVerified}
-                        ownerKycVerified={req.ownerKycVerified}
-                        kycVerified={req.kycVerified}
-                      />
+                      <MerchantKycMark kycVerified={req.kycVerified} />
                     </td>
                     <td className="whitespace-nowrap text-slate-600">
                       {onboardSourceLabel(req.onboardSource)}
@@ -7939,18 +7921,19 @@ function MerchantsContent({
                       </div>
                     </td>
                     <td>
-                      <MerchantContactCell email={req.email} phone={req.phone} />
+                      <MerchantContactCell
+                        email={req.email}
+                        phone={req.phone}
+                        whatsappNumber={req.whatsappNumber}
+                        emailVerified={req.emailVerified}
+                        mobileVerified={req.mobileVerified}
+                        whatsappVerified={req.whatsappVerified}
+                      />
                     </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
                     <td>
-                      <MerchantVerifiedChips
-                        emailVerified={req.emailVerified}
-                        mobileVerified={req.mobileVerified}
-                        whatsappVerified={req.whatsappVerified}
-                        ownerKycVerified={req.ownerKycVerified}
-                        kycVerified={req.kycVerified}
-                      />
+                      <MerchantKycMark kycVerified={req.kycVerified} />
                     </td>
                     <td className="whitespace-nowrap text-slate-600">
                       {signupClientSourceLabel(req.signupClient)}
