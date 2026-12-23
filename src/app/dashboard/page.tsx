@@ -21,6 +21,7 @@ import MerchantDeleteMeter, {
   type MerchantDeleteJob,
 } from "../../components/MerchantDeleteMeter";
 import { stampListingLiveAt } from "../../lib/listingLiveAt";
+import { profileCompletionPercent } from "../../lib/loadMerchantBadges";
 import { isListingIgnored, saveListingDecision } from "../../lib/listingDecision";
 import { uploadAdminImage } from "../../utils/cloudinary";
 import { Blog, BlogContent } from "../../components/BlogContent";
@@ -211,6 +212,12 @@ interface Merchant {
   signupClient?: SignupClient | null;
   twoFactorEnabled?: boolean;
   profilePictureUrl?: string | null;
+  profileCompletionPercent?: number;
+  emailVerified?: boolean;
+  mobileVerified?: boolean;
+  whatsappVerified?: boolean;
+  ownerKycVerified?: boolean;
+  kycVerified?: boolean;
 }
 
 interface AdminSession {
@@ -271,6 +278,8 @@ function mapBusinessToMerchant(m: any): Merchant {
   signupClient: readSignupClient(m),
   twoFactorEnabled: Boolean(m.twoFactorEnabled),
   profilePictureUrl: coverPhoto(m),
+  profileCompletionPercent: profileCompletionPercent(m),
+  ...merchantVerificationFlags(m),
   hasViewablePassword: (() => {
       const classified = classifyStoredPassword(m.password);
       return Boolean(classified && classified !== PASSWORD_HASHED_DISPLAY);
@@ -295,6 +304,8 @@ function mapBusinessToMerchantRequest(m: any): MerchantRequest {
     holdReason: typeof m.listingHoldReason === "string" ? m.listingHoldReason : null,
     holdAt: typeof m.listingHoldAt === "string" ? m.listingHoldAt : null,
     profilePictureUrl: coverPhoto(m),
+    profileCompletionPercent: profileCompletionPercent(m),
+    ...merchantVerificationFlags(m),
   };
 }
 
@@ -324,6 +335,95 @@ function coverPhoto(row: { profilePictureUrl?: string | null; images?: unknown }
     if (/^https?:\/\//i.test(url)) return url;
   }
   return null;
+}
+
+function indianMobileDigits(value: unknown) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.startsWith("91") && digits.length > 10) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
+
+function merchantWhatsappVerified(row: Record<string, unknown>) {
+  if (row.whatsappVerified) return true;
+  const whatsapp = indianMobileDigits(row.whatsappNumber);
+  if (!whatsapp) return false;
+  const phone = indianMobileDigits(row.publicPhone || row.mobile);
+  return Boolean(row.mobileVerified) && Boolean(phone) && whatsapp === phone;
+}
+
+function merchantVerificationFlags(row: Record<string, unknown>) {
+  const kyc = String(row.kycStatus || "").toLowerCase();
+  return {
+    emailVerified: Boolean(row.emailVerified),
+    mobileVerified: Boolean(row.mobileVerified),
+    whatsappVerified: merchantWhatsappVerified(row),
+    ownerKycVerified: String(row.ownerKycStatus || "").toLowerCase() === "verified",
+    kycVerified: kyc === "verified" || kyc === "approved",
+  };
+}
+
+function hasMerchantVerificationUpdate(updates: Record<string, unknown>) {
+  return (
+    "emailVerified" in updates ||
+    "mobileVerified" in updates ||
+    "whatsappVerified" in updates ||
+    "kycStatus" in updates ||
+    "ownerKycStatus" in updates
+  );
+}
+
+function MerchantVerifiedChips({
+  emailVerified,
+  mobileVerified,
+  whatsappVerified,
+  ownerKycVerified,
+  kycVerified,
+}: {
+  emailVerified?: boolean;
+  mobileVerified?: boolean;
+  whatsappVerified?: boolean;
+  ownerKycVerified?: boolean;
+  kycVerified?: boolean;
+}) {
+  const anyVerified = Boolean(
+    emailVerified || mobileVerified || whatsappVerified || ownerKycVerified || kycVerified,
+  );
+  return (
+    <div className="flex max-w-[200px] flex-wrap gap-1">
+      {emailVerified ? (
+        <span className="admin-badge border-emerald-200 bg-emerald-50 text-[10px] text-emerald-800">Email</span>
+      ) : null}
+      {mobileVerified ? (
+        <span className="admin-badge border-sky-200 bg-sky-50 text-[10px] text-sky-800">Phone</span>
+      ) : null}
+      {whatsappVerified ? (
+        <span className="admin-badge border-teal-200 bg-teal-50 text-[10px] text-teal-800">WhatsApp</span>
+      ) : null}
+      {ownerKycVerified ? (
+        <span className="admin-badge border-violet-200 bg-violet-50 text-[10px] text-violet-800">Owner</span>
+      ) : null}
+      {kycVerified ? (
+        <span className="admin-badge border-indigo-200 bg-indigo-50 text-[10px] text-indigo-800">KYC</span>
+      ) : null}
+      {!anyVerified ? <span className="text-xs text-slate-400">Not verified</span> : null}
+    </div>
+  );
+}
+
+function ProfileCompletionBadge({ percent }: { percent?: number }) {
+  const value = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
+  const tone =
+    value >= 90
+      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      : value >= 70
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-slate-200 bg-slate-100 text-slate-600";
+  return (
+    <span className={`admin-badge whitespace-nowrap text-[10px] ${tone}`} title={`Profile ${value}% complete`}>
+      {value}%
+    </span>
+  );
 }
 
 function PersonFace({
@@ -403,6 +503,9 @@ interface BusinessData {
   fullName: string;
   workEmail: string;
   mobile: string;
+  emailVerified?: boolean | null;
+  mobileVerified?: boolean | null;
+  whatsappVerified?: boolean | null;
   owner_name: string | null;
   owner_mobile: string | null;
   businessName: string;
@@ -2339,6 +2442,12 @@ export default function Dashboard() {
         hasViewablePassword: false,
         onboardSource: req.onboardSource,
         profilePictureUrl: req.profilePictureUrl || null,
+        profileCompletionPercent: req.profileCompletionPercent,
+        emailVerified: req.emailVerified,
+        mobileVerified: req.mobileVerified,
+        whatsappVerified: req.whatsappVerified,
+        ownerKycVerified: req.ownerKycVerified,
+        kycVerified: req.kycVerified,
       },
     ]);
     setMerchantRequests((prev: MerchantRequest[]) =>
@@ -6136,6 +6245,11 @@ function MerchantsContent({
       setSelectedBusiness((prev) =>
         prev ? { ...prev, images: newImages, profilePictureUrl } : prev,
       );
+      syncMerchantListEntry(selectedBusiness.id, {
+        ...selectedBusiness,
+        images: newImages,
+        profilePictureUrl,
+      });
       await logMerchantAudit({
         merchantId: selectedBusiness.id,
         actor: adminSession,
@@ -6196,6 +6310,11 @@ function MerchantsContent({
             }
           : prev,
       );
+      syncMerchantListEntry(selectedBusiness.id, {
+        ...selectedBusiness,
+        images: newImages,
+        profilePictureUrl: newProfilePic,
+      });
       await logMerchantAudit({
         merchantId: selectedBusiness.id,
         actor: adminSession,
@@ -6230,6 +6349,10 @@ function MerchantsContent({
       setSelectedBusiness((prev) =>
         prev ? { ...prev, profilePictureUrl: url } : prev,
       );
+      syncMerchantListEntry(selectedBusiness.id, {
+        ...selectedBusiness,
+        profilePictureUrl: url,
+      });
       await logMerchantAudit({
         merchantId: selectedBusiness.id,
         actor: adminSession,
@@ -6607,7 +6730,19 @@ function MerchantsContent({
     setSelectedBusiness((prev) => (prev && prev.id === id ? { ...prev, ...cleared } : prev));
     setActiveMerchants((prev) =>
       prev.map((merchant) =>
-        merchant.id === id ? { ...merchant, isFinderBVerified: false } : merchant,
+        merchant.id === id
+          ? { ...merchant, isFinderBVerified: false, kycVerified: false, ownerKycVerified: false }
+          : merchant,
+      ),
+    );
+    setMerchantRequests((prev) =>
+      prev.map((row) =>
+        row.id === id ? { ...row, kycVerified: false, ownerKycVerified: false } : row,
+      ),
+    );
+    setIgnoredRequests((prev) =>
+      prev.map((row) =>
+        row.id === id ? { ...row, kycVerified: false, ownerKycVerified: false } : row,
       ),
     );
     await logMerchantAudit({
@@ -6661,8 +6796,14 @@ function MerchantsContent({
     setSelectedBusiness((prev) => (prev && prev.id === id ? { ...prev, ...verified } : prev));
     setActiveMerchants((prev) =>
       prev.map((merchant) =>
-        merchant.id === id ? { ...merchant, isFinderBVerified: true } : merchant,
+        merchant.id === id ? { ...merchant, isFinderBVerified: true, kycVerified: true } : merchant,
       ),
+    );
+    setMerchantRequests((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, kycVerified: true } : row)),
+    );
+    setIgnoredRequests((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, kycVerified: true } : row)),
     );
     await logMerchantAudit({
       merchantId: id,
@@ -6787,9 +6928,42 @@ function MerchantsContent({
                 : "—"
               : m.validUntil,
           onboardSource: readOnboardSource(updates) ?? m.onboardSource,
+          profilePictureUrl:
+            updates.profilePictureUrl !== undefined
+              ? updates.profilePictureUrl
+              : m.profilePictureUrl,
+          profileCompletionPercent: profileCompletionPercent(
+            updates as Record<string, unknown>,
+          ),
+          ...(hasMerchantVerificationUpdate(updates as Record<string, unknown>)
+            ? merchantVerificationFlags(updates as Record<string, unknown>)
+            : {}),
         };
       }),
     );
+    const stampRequest = (row: MerchantRequest): MerchantRequest =>
+      row.id === id
+        ? {
+            ...row,
+            name: updates.businessName || updates.fullName || row.name,
+            email: updates.workEmail || updates.email || row.email,
+            category: updates.category || row.category,
+            city: updates.city !== undefined ? updates.city : row.city,
+            state: updates.state !== undefined ? updates.state : row.state,
+            profilePictureUrl:
+              updates.profilePictureUrl !== undefined
+                ? updates.profilePictureUrl
+                : row.profilePictureUrl,
+            profileCompletionPercent: profileCompletionPercent(
+              updates as Record<string, unknown>,
+            ),
+            ...(hasMerchantVerificationUpdate(updates as Record<string, unknown>)
+              ? merchantVerificationFlags(updates as Record<string, unknown>)
+              : {}),
+          }
+        : row;
+    setMerchantRequests((prev) => prev.map(stampRequest));
+    setIgnoredRequests((prev) => prev.map(stampRequest));
   };
 
   const handleSaveMerchant = async (updates: Partial<BusinessData>) => {
@@ -7169,6 +7343,8 @@ function MerchantsContent({
                   <th>Contact</th>
                   <th>Location</th>
                   <th>Category</th>
+                  <th>Profile %</th>
+                  <th>Verified</th>
                   <th>Status</th>
                   <th>Origin</th>
                   {isDeveloper ? <th>2FA</th> : null}
@@ -7239,6 +7415,18 @@ function MerchantsContent({
                       </td>
                       <td className="whitespace-nowrap text-slate-600">{location || "—"}</td>
                       <td className="whitespace-nowrap text-slate-700">{merchant.category}</td>
+                      <td>
+                        <ProfileCompletionBadge percent={merchant.profileCompletionPercent} />
+                      </td>
+                      <td>
+                        <MerchantVerifiedChips
+                          emailVerified={merchant.emailVerified}
+                          mobileVerified={merchant.mobileVerified}
+                          whatsappVerified={merchant.whatsappVerified}
+                          ownerKycVerified={merchant.ownerKycVerified}
+                          kycVerified={merchant.kycVerified}
+                        />
+                      </td>
                       <td>
                         <span className={`admin-badge ${merchant.status === "Active" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-100 text-slate-600"}`}>
                           {merchant.status || "Active"}
@@ -7335,7 +7523,7 @@ function MerchantsContent({
                 })}
                 {filteredActiveMerchants.length === 0 ? (
                   <tr>
-                    <td colSpan={canViewFinancialData ? 10 : 8} className="admin-empty">
+                    <td colSpan={(canViewFinancialData ? 12 : 10) + (isDeveloper ? 1 : 0)} className="admin-empty">
                       {activeMerchants.length === 0
                         ? "No active partners yet"
                         : "No partners match your filters"}
@@ -7371,6 +7559,8 @@ function MerchantsContent({
                   <th>Contact</th>
                   <th>Location</th>
                   <th>Category</th>
+                  <th>Profile %</th>
+                  <th>Verified</th>
                   <th>Origin</th>
                   <th>Requested</th>
                   <th>Waiting</th>
@@ -7426,6 +7616,18 @@ function MerchantsContent({
                     </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
+                    <td>
+                      <ProfileCompletionBadge percent={req.profileCompletionPercent} />
+                    </td>
+                    <td>
+                      <MerchantVerifiedChips
+                        emailVerified={req.emailVerified}
+                        mobileVerified={req.mobileVerified}
+                        whatsappVerified={req.whatsappVerified}
+                        ownerKycVerified={req.ownerKycVerified}
+                        kycVerified={req.kycVerified}
+                      />
+                    </td>
                     <td className="whitespace-nowrap text-xs text-slate-600">
                       <div>{onboardSourceLabel(req.onboardSource)}</div>
                       <div className="text-[10px] text-slate-400">{signupClientLabel(req.signupClient)}</div>
@@ -7459,7 +7661,7 @@ function MerchantsContent({
                 ))}
                 {filteredMerchantRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="admin-empty">
+                    <td colSpan={10} className="admin-empty">
                       {merchantRequests.length === 0
                         ? "All caught up — no pending requests"
                         : "No pending partners match your filters"}
@@ -7495,6 +7697,8 @@ function MerchantsContent({
                   <th>Contact</th>
                   <th>Location</th>
                   <th>Category</th>
+                  <th>Profile %</th>
+                  <th>Verified</th>
                   <th>Reason</th>
                   <th>Snoozed</th>
                   <th className="text-right">Actions</th>
@@ -7514,6 +7718,18 @@ function MerchantsContent({
                     <td className="max-w-[200px] truncate text-sm text-slate-700">{req.email || "—"}</td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
+                    <td>
+                      <ProfileCompletionBadge percent={req.profileCompletionPercent} />
+                    </td>
+                    <td>
+                      <MerchantVerifiedChips
+                        emailVerified={req.emailVerified}
+                        mobileVerified={req.mobileVerified}
+                        whatsappVerified={req.whatsappVerified}
+                        ownerKycVerified={req.ownerKycVerified}
+                        kycVerified={req.kycVerified}
+                      />
+                    </td>
                     <td className="max-w-[240px] text-xs text-slate-600">{req.holdReason || "—"}</td>
                     <td className="whitespace-nowrap text-xs text-slate-500">
                       {req.holdAt ? formatDateInr(req.holdAt) : "—"}
@@ -7539,7 +7755,7 @@ function MerchantsContent({
                 ))}
                 {filteredIgnoredRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="admin-empty">No ignored registrations</td>
+                    <td colSpan={9} className="admin-empty">No ignored registrations</td>
                   </tr>
                 ) : null}
               </tbody>

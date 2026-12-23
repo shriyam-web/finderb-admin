@@ -27,7 +27,7 @@ function hasListingPhoto(row: Record<string, unknown>): boolean {
 }
 
 /** Mirrors FinderB profile completion so Best in Category eligibility matches the public profile. */
-function profileCompletionPercent(row: Record<string, unknown>): number {
+export function profileCompletionPercent(row: Record<string, unknown>): number {
   const filled = (key: string) => {
     const value = row[key];
     return value !== undefined && value !== null && value !== "" && (typeof value !== "object" || Object.keys(value as object).length > 0);

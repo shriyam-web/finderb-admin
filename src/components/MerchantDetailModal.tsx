@@ -35,6 +35,7 @@ import {
 } from "../lib/merchantPlanAdmin";
 import { getBusinessProfileUrl } from "../lib/site";
 import { isPlaceholderEmail } from "../lib/placeholderEmail";
+import { profileCompletionPercent } from "../lib/loadMerchantBadges";
 import type { CategoryRef } from "../lib/categoryLabel";
 import { PAYMENT_MODE_OPTIONS } from "../lib/paymentModes";
 import WorkingHoursEditor from "./WorkingHoursEditor";
@@ -1433,6 +1434,7 @@ export default function MerchantDetailModal({
                   <p className="mt-1 text-[12px] text-slate-500 leading-snug">
                     {[
                       `Listing ${display.status || "Inactive"}`,
+                      `Profile ${profileCompletionPercent(display as Record<string, unknown>)}%`,
                       `KYC ${display.kycStatus || "pending"}`,
                       isPlaceholderEmail(display.email) ? "Email missing" : "",
                       display.googleRating != null

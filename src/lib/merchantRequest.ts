@@ -14,4 +14,10 @@ export type MerchantRequest = {
   holdReason: string | null;
   holdAt: string | null;
   profilePictureUrl?: string | null;
+  profileCompletionPercent?: number;
+  emailVerified?: boolean;
+  mobileVerified?: boolean;
+  whatsappVerified?: boolean;
+  ownerKycVerified?: boolean;
+  kycVerified?: boolean;
 };
