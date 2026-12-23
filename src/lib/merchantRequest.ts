@@ -13,8 +13,11 @@ export type MerchantRequest = {
   createdAt: string | null;
   holdReason: string | null;
   holdAt: string | null;
+  phone?: string | null;
+  whatsappNumber?: string | null;
   profilePictureUrl?: string | null;
   profileCompletionPercent?: number;
+  profileCompletionMissing?: string[];
   emailVerified?: boolean;
   mobileVerified?: boolean;
   whatsappVerified?: boolean;

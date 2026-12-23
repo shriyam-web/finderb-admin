@@ -6287,3 +6287,124 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: rgba(251, 146, 60, 0.12);
   color: #fdba74;
 }
+
+.profile-completion-meter {
+  cursor: help;
+  outline: none;
+}
+
+.profile-completion-track {
+  background: #e2e8f0;
+}
+
+.profile-completion-meter[data-tone="high"] .profile-completion-fill {
+  background: #065f46;
+}
+
+.profile-completion-meter[data-tone="high"] .profile-completion-value {
+  color: #065f46;
+}
+
+.profile-completion-meter[data-tone="mid"] .profile-completion-fill {
+  background: #34d399;
+}
+
+.profile-completion-meter[data-tone="mid"] .profile-completion-value {
+  color: #059669;
+}
+
+.profile-completion-meter[data-tone="low"] .profile-completion-fill {
+  background: #f97316;
+}
+
+.profile-completion-meter[data-tone="low"] .profile-completion-value {
+  color: #ea580c;
+}
+
+.profile-completion-meter[data-tone="poor"] .profile-completion-fill {
+  background: #dc2626;
+}
+
+.profile-completion-meter[data-tone="poor"] .profile-completion-value {
+  color: #dc2626;
+}
+
+.profile-completion-tip {
+  position: fixed;
+  z-index: 400;
+  width: 240px;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.55rem;
+  background: #ffffff;
+  color: #334155;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  pointer-events: none;
+}
+
+.profile-completion-tip-title {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.profile-completion-tip-list {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.merchant-missing-fields {
+  margin-top: 0.35rem;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #64748b;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-track {
+  background: rgba(148, 163, 184, 0.28);
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-meter[data-tone="high"] .profile-completion-fill {
+  background: #059669;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-meter[data-tone="high"] .profile-completion-value {
+  color: #6ee7b7;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-meter[data-tone="mid"] .profile-completion-value {
+  color: #6ee7b7;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-meter[data-tone="low"] .profile-completion-value {
+  color: #fdba74;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-meter[data-tone="poor"] .profile-completion-value {
+  color: #fca5a5;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-tip {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-tip-title {
+  color: #f8fafc;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .profile-completion-tip-list,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-missing-fields {
+  color: #cbd5e1;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-tab .admin-badge.merchant-verify-missing {
+  background: rgba(148, 163, 184, 0.12) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #cbd5e1 !important;
+}

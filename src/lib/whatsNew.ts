@@ -178,7 +178,7 @@ const WHATS_NEW_SEEDS: Array<{
 }> = [
   {
     title: "Merchants show profile completion and verification",
-    body: "Open Merchants. Each business name now shows a profile completion meter and percent. A FinderB verified listing shows a tick beside the name.\n\nThe Verified column works like Users. A chip appears for each check that is done: Email, Phone, WhatsApp, Owner, and KYC. WhatsApp also counts when it is the same number as a verified phone. If none of those are verified, the row says Not verified.\n\nSigned up from shows Website or App when that was recorded. Action buttons use icons. Deactivate takes a live listing offline. Starter listings show — under Valid until, because there is no paid plan.",
+    body: "Open Merchants. Each business name shows a profile completion meter. 90% and above is dark green, 75–89% is light green, 50–74% is orange, and below 50% is red. Hover the meter to see which fields are still missing.\n\nA FinderB verified listing shows a tick beside the name. The Verified column lists Email, Phone, WhatsApp, Owner, and KYC. A finished check stays coloured. A missing check shows in grey, such as Phone missing or KYC pending.\n\nPending and Ignored rows now show the phone under Contact. Search also finds a merchant by phone, city, or WhatsApp. Filter by Signed up from, or by completion band, and sort Incomplete first.\n\nOpen a merchant to see the same completion meter and missing fields in the details window. Action buttons use icons. Deactivate takes a live listing offline. Starter listings show — under Valid until, because there is no paid plan.",
     published_at: "2026-12-23T22:34:00+05:30",
   },
   {

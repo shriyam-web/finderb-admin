@@ -26,8 +26,33 @@ function hasListingPhoto(row: Record<string, unknown>): boolean {
   });
 }
 
+const PROFILE_FIELD_LABELS: Record<string, string> = {
+  businessName: "Business name",
+  displayName: "Display name",
+  category: "Category",
+  publicPhone: "Public phone",
+  businessAddress: "Address",
+  city: "City",
+  state: "State",
+  country: "Country",
+  about: "About",
+  profilePictureUrl: "Photo",
+  timings: "Timings",
+  yearsInBusiness: "Years in business",
+  website: "Website",
+  facebookUrl: "Facebook",
+  instagramUrl: "Instagram",
+  youtubeUrl: "YouTube",
+  whatsappNumber: "WhatsApp",
+};
+
+export type ProfileCompletionReport = {
+  percent: number;
+  missing: string[];
+};
+
 /** Mirrors FinderB profile completion so Best in Category eligibility matches the public profile. */
-export function profileCompletionPercent(row: Record<string, unknown>): number {
+export function profileCompletionReport(row: Record<string, unknown>): ProfileCompletionReport {
   const filled = (key: string) => {
     const value = row[key];
     return value !== undefined && value !== null && value !== "" && (typeof value !== "object" || Object.keys(value as object).length > 0);
@@ -37,17 +62,50 @@ export function profileCompletionPercent(row: Record<string, unknown>): number {
     "about", "profilePictureUrl", "timings", "yearsInBusiness", "website", "facebookUrl", "instagramUrl",
     "youtubeUrl", "whatsappNumber",
   ];
-  let completed = keys.filter((key) => (key === "profilePictureUrl" ? hasListingPhoto(row) : filled(key))).length;
+  const missing: string[] = [];
+  let completed = 0;
+  for (const key of keys) {
+    const ok = key === "profilePictureUrl" ? hasListingPhoto(row) : filled(key);
+    if (ok) completed += 1;
+    else missing.push(PROFILE_FIELD_LABELS[key] || key);
+  }
   const ownerName = String(row.owner_name || row.ownerName || "").trim();
   const ownerMobile = row.owner_mobile || row.ownerMobile;
   const ownerOk = ownerName.length > 0 && indianMobileOk(ownerMobile);
   if (ownerOk) completed += 1;
+  else missing.push("Owner name and mobile");
   const lat = Number(row.latitude);
   const lng = Number(row.longitude);
-  if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) completed += 1;
+  const mapOk = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+  if (mapOk) completed += 1;
+  else missing.push("Map pin");
   if (hasListingPhoto(row)) completed += 1;
+  else if (!missing.includes("Photo")) missing.push("Photo");
   if (Array.isArray(row.paymentModes) && row.paymentModes.length > 0) completed += 1;
-  return Math.round((completed / (keys.length + 4)) * 100);
+  else missing.push("Payment modes");
+  return {
+    percent: Math.round((completed / (keys.length + 4)) * 100),
+    missing,
+  };
+}
+
+export function profileCompletionPercent(row: Record<string, unknown>): number {
+  return profileCompletionReport(row).percent;
+}
+
+export type ProfileCompletionBand = "all" | "below50" | "50-74" | "75-89" | "90plus";
+
+export function matchesProfileCompletionBand(
+  percent: number | undefined,
+  band: ProfileCompletionBand | string,
+): boolean {
+  if (band === "all") return true;
+  const value = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
+  if (band === "below50") return value < 50;
+  if (band === "50-74") return value >= 50 && value < 75;
+  if (band === "75-89") return value >= 75 && value < 90;
+  if (band === "90plus") return value >= 90;
+  return true;
 }
 
 function replyStats(leads: { created_at?: string | null; merchant_read_at?: string | null }[]) {

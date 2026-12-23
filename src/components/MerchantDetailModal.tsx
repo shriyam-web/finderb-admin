@@ -35,7 +35,8 @@ import {
 } from "../lib/merchantPlanAdmin";
 import { getBusinessProfileUrl } from "../lib/site";
 import { isPlaceholderEmail } from "../lib/placeholderEmail";
-import { profileCompletionPercent } from "../lib/loadMerchantBadges";
+import { profileCompletionReport } from "../lib/loadMerchantBadges";
+import ProfileCompletionMeter from "./ProfileCompletionMeter";
 import type { CategoryRef } from "../lib/categoryLabel";
 import { PAYMENT_MODE_OPTIONS } from "../lib/paymentModes";
 import WorkingHoursEditor from "./WorkingHoursEditor";
@@ -1379,6 +1380,7 @@ export default function MerchantDetailModal({
   const editable = isEditing && canManage;
   const reviews = useMemo(() => parseReviews(display.review), [display.review]);
   const defaultReviewReply = formatReviewReply(display.reviewReply);
+  const completion = profileCompletionReport(display as Record<string, unknown>);
 
   if (!mounted) return null;
 
@@ -1437,10 +1439,17 @@ export default function MerchantDetailModal({
                       Public profile ↗
                     </a>
                   </div>
+                  <div className="mt-1.5">
+                    <ProfileCompletionMeter percent={completion.percent} missing={completion.missing} />
+                    {completion.missing.length ? (
+                      <p className="merchant-missing-fields">Missing: {completion.missing.join(", ")}</p>
+                    ) : (
+                      <p className="merchant-missing-fields">Every scored profile field is filled.</p>
+                    )}
+                  </div>
                   <p className="mt-1 text-[12px] text-slate-500 leading-snug">
                     {[
                       `Listing ${display.status || "Inactive"}`,
-                      `Profile ${profileCompletionPercent(display as Record<string, unknown>)}%`,
                       `KYC ${display.kycStatus || "pending"}`,
                       isPlaceholderEmail(display.email) ? "Email missing" : "",
                       display.googleRating != null

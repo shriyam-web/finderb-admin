@@ -22,7 +22,12 @@ import MerchantDeleteMeter, {
   type MerchantDeleteJob,
 } from "../../components/MerchantDeleteMeter";
 import { stampListingLiveAt } from "../../lib/listingLiveAt";
-import { profileCompletionPercent } from "../../lib/loadMerchantBadges";
+import {
+  matchesProfileCompletionBand,
+  profileCompletionReport,
+  type ProfileCompletionBand,
+} from "../../lib/loadMerchantBadges";
+import ProfileCompletionMeter from "../../components/ProfileCompletionMeter";
 import { isListingIgnored, saveListingDecision } from "../../lib/listingDecision";
 import { uploadAdminImage } from "../../utils/cloudinary";
 import { Blog, BlogContent } from "../../components/BlogContent";
@@ -220,6 +225,7 @@ interface Merchant {
   city: string | null;
   state: string | null;
   phone: string | null;
+  whatsappNumber?: string | null;
   createdAt: string | null;
   hasViewablePassword: boolean;
   onboardSource: OnboardSource | null;
@@ -227,6 +233,7 @@ interface Merchant {
   twoFactorEnabled?: boolean;
   profilePictureUrl?: string | null;
   profileCompletionPercent?: number;
+  profileCompletionMissing?: string[];
   emailVerified?: boolean;
   mobileVerified?: boolean;
   whatsappVerified?: boolean;
@@ -287,12 +294,13 @@ function mapBusinessToMerchant(m: any): Merchant {
     city: m.city || null,
     state: m.state || null,
     phone: m.publicPhone || m.mobile || m.owner_mobile || null,
+    whatsappNumber: m.whatsappNumber || null,
     createdAt: m.createdAt || null,
   onboardSource: readOnboardSource(m),
   signupClient: readSignupClient(m),
   twoFactorEnabled: Boolean(m.twoFactorEnabled),
   profilePictureUrl: coverPhoto(m),
-  profileCompletionPercent: profileCompletionPercent(m),
+  ...merchantCompletionFields(m),
   ...merchantVerificationFlags(m),
   hasViewablePassword: (() => {
       const classified = classifyStoredPassword(m.password);
@@ -317,8 +325,10 @@ function mapBusinessToMerchantRequest(m: any): MerchantRequest {
     createdAt: m.createdAt || null,
     holdReason: typeof m.listingHoldReason === "string" ? m.listingHoldReason : null,
     holdAt: typeof m.listingHoldAt === "string" ? m.listingHoldAt : null,
+    phone: m.publicPhone || m.mobile || m.owner_mobile || null,
+    whatsappNumber: m.whatsappNumber || null,
     profilePictureUrl: coverPhoto(m),
-    profileCompletionPercent: profileCompletionPercent(m),
+    ...merchantCompletionFields(m),
     ...merchantVerificationFlags(m),
   };
 }
@@ -377,6 +387,14 @@ function merchantVerificationFlags(row: Record<string, unknown>) {
   };
 }
 
+function merchantCompletionFields(row: Record<string, unknown>) {
+  const report = profileCompletionReport(row);
+  return {
+    profileCompletionPercent: report.percent,
+    profileCompletionMissing: report.missing,
+  };
+}
+
 function hasMerchantVerificationUpdate(updates: Record<string, unknown>) {
   return (
     "emailVerified" in updates ||
@@ -400,48 +418,70 @@ function MerchantVerifiedChips({
   ownerKycVerified?: boolean;
   kycVerified?: boolean;
 }) {
-  const anyVerified = Boolean(
-    emailVerified || mobileVerified || whatsappVerified || ownerKycVerified || kycVerified,
-  );
+  const chips = [
+    {
+      ok: Boolean(emailVerified),
+      done: "Email",
+      missing: "Email missing",
+      doneClass: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    },
+    {
+      ok: Boolean(mobileVerified),
+      done: "Phone",
+      missing: "Phone missing",
+      doneClass: "border-sky-200 bg-sky-50 text-sky-800",
+    },
+    {
+      ok: Boolean(whatsappVerified),
+      done: "WhatsApp",
+      missing: "WhatsApp missing",
+      doneClass: "border-teal-200 bg-teal-50 text-teal-800",
+    },
+    {
+      ok: Boolean(ownerKycVerified),
+      done: "Owner",
+      missing: "Owner pending",
+      doneClass: "border-violet-200 bg-violet-50 text-violet-800",
+    },
+    {
+      ok: Boolean(kycVerified),
+      done: "KYC",
+      missing: "KYC pending",
+      doneClass: "border-indigo-200 bg-indigo-50 text-indigo-800",
+    },
+  ];
   return (
-    <div className="flex max-w-[200px] flex-wrap gap-1">
-      {emailVerified ? (
-        <span className="admin-badge border-emerald-200 bg-emerald-50 text-[10px] text-emerald-800">Email</span>
-      ) : null}
-      {mobileVerified ? (
-        <span className="admin-badge border-sky-200 bg-sky-50 text-[10px] text-sky-800">Phone</span>
-      ) : null}
-      {whatsappVerified ? (
-        <span className="admin-badge border-teal-200 bg-teal-50 text-[10px] text-teal-800">WhatsApp</span>
-      ) : null}
-      {ownerKycVerified ? (
-        <span className="admin-badge border-violet-200 bg-violet-50 text-[10px] text-violet-800">Owner</span>
-      ) : null}
-      {kycVerified ? (
-        <span className="admin-badge border-indigo-200 bg-indigo-50 text-[10px] text-indigo-800">KYC</span>
-      ) : null}
-      {!anyVerified ? <span className="text-xs text-slate-400">Not verified</span> : null}
+    <div className="flex max-w-[240px] flex-wrap gap-1">
+      {chips.map((chip) => (
+        <span
+          key={chip.done}
+          className={`admin-badge text-[10px] ${
+            chip.ok ? chip.doneClass : "merchant-verify-missing border-slate-200 bg-slate-50 text-slate-500"
+          }`}
+        >
+          {chip.ok ? chip.done : chip.missing}
+        </span>
+      ))}
     </div>
   );
 }
 
-function ProfileCompletionMeter({ percent }: { percent?: number }) {
-  const value = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
-  const tone =
-    value >= 90
-      ? { fill: "bg-emerald-800", text: "text-emerald-800" }
-      : value >= 75
-        ? { fill: "bg-emerald-400", text: "text-emerald-600" }
-        : value >= 50
-          ? { fill: "bg-orange-500", text: "text-orange-600" }
-          : { fill: "bg-red-600", text: "text-red-600" };
+function MerchantContactCell({
+  email,
+  phone,
+}: {
+  email: string;
+  phone?: string | null;
+}) {
   return (
-    <span className="inline-flex items-center gap-1.5" title={`Profile ${value}% complete`}>
-      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
-        <span className={`block h-full rounded-full ${tone.fill}`} style={{ width: `${value}%` }} />
-      </span>
-      <span className={`tabular-nums ${tone.text}`}>{value}%</span>
-    </span>
+    <div className="min-w-[150px]">
+      {isPlaceholderEmail(email) ? (
+        <span className="admin-badge border-amber-200 bg-amber-50 text-[10px] text-amber-800">Email missing</span>
+      ) : (
+        <p className="max-w-[200px] truncate text-sm text-slate-700">{email || "—"}</p>
+      )}
+      <p className="mt-0.5 text-xs text-slate-500">{phone || "No phone"}</p>
+    </div>
   );
 }
 
@@ -2489,16 +2529,18 @@ export default function Dashboard() {
         selectedPlan: "free",
         billingCycle: "monthly",
         planExpiresAt: null,
-        slug: null,
+        slug: req.slug || null,
         city: req.city,
-        state: null,
-        phone: null,
-        createdAt: new Date().toISOString(),
+        state: req.state || null,
+        phone: req.phone || null,
+        whatsappNumber: req.whatsappNumber || null,
+        createdAt: req.createdAt || new Date().toISOString(),
         hasViewablePassword: false,
         onboardSource: req.onboardSource,
         signupClient: req.signupClient,
         profilePictureUrl: req.profilePictureUrl || null,
         profileCompletionPercent: req.profileCompletionPercent,
+        profileCompletionMissing: req.profileCompletionMissing,
         emailVerified: req.emailVerified,
         mobileVerified: req.mobileVerified,
         whatsappVerified: req.whatsappVerified,
@@ -5833,15 +5875,69 @@ function ComingSoonContent({
 const MERCHANT_ROWS_PER_PAGE_OPTIONS = [10, 25, 50] as const;
 
 type MerchantSortOption =
-  "newest" | "name-asc" | "name-desc" | "expiry-asc" | "verified-first";
+  | "newest"
+  | "name-asc"
+  | "name-desc"
+  | "expiry-asc"
+  | "verified-first"
+  | "incomplete-first";
 
 const MERCHANT_SORT_OPTIONS: { id: MerchantSortOption; label: string }[] = [
   { id: "newest", label: "Newest first" },
   { id: "name-asc", label: "Name A–Z" },
   { id: "name-desc", label: "Name Z–A" },
+  { id: "incomplete-first", label: "Incomplete first" },
   { id: "expiry-asc", label: "Expiring soon" },
   { id: "verified-first", label: "Verified first" },
 ];
+
+function matchesSignupFromFilter(
+  signupClient: string | null | undefined,
+  filter: string,
+) {
+  if (filter === "all") return true;
+  if (filter === "unknown") return !signupClient;
+  return signupClient === filter;
+}
+
+function merchantMatchesSearch(
+  searchTerm: string,
+  row: {
+    id: string;
+    name: string;
+    email: string;
+    registrationNumber: string | null;
+    category: string;
+    phone?: string | null;
+    city?: string | null;
+    state?: string | null;
+    whatsappNumber?: string | null;
+    holdReason?: string | null;
+  },
+) {
+  if (
+    matchesSearchTerm(
+      searchTerm,
+      row.id,
+      row.name,
+      row.email,
+      row.registrationNumber,
+      row.category,
+      row.phone,
+      row.city,
+      row.state,
+      row.whatsappNumber,
+      row.holdReason,
+    )
+  ) {
+    return true;
+  }
+  const digits = searchTerm.replace(/\D/g, "");
+  if (digits.length < 4) return false;
+  return [row.phone, row.whatsappNumber].some((value) =>
+    String(value || "").replace(/\D/g, "").includes(digits),
+  );
+}
 
 function isStarterPlanId(plan: string): boolean {
   const p = (plan || "").toLowerCase();
@@ -6020,6 +6116,8 @@ function MerchantsContent({
   const [statusFilter, setStatusFilter] = useState("all");
   const [planFilter, setPlanFilter] = useState("all");
   const [originFilter, setOriginFilter] = useState("all");
+  const [signupFilter, setSignupFilter] = useState("all");
+  const [completionFilter, setCompletionFilter] = useState<ProfileCompletionBand>("all");
   const [sortBy, setSortBy] = useState<MerchantSortOption>("newest");
   const [rowsPerPage, setRowsPerPage] = useState<number>(10);
   const [page, setPage] = useState(1);
@@ -6048,6 +6146,8 @@ function MerchantsContent({
     statusFilter !== "all" ||
     (canViewFinancialData && planFilter !== "all") ||
     originFilter !== "all" ||
+    signupFilter !== "all" ||
+    completionFilter !== "all" ||
     Boolean(searchTerm.trim());
 
   const clearFilters = () => {
@@ -6056,19 +6156,14 @@ function MerchantsContent({
     setStatusFilter("all");
     setPlanFilter("all");
     setOriginFilter("all");
+    setSignupFilter("all");
+    setCompletionFilter("all");
   };
 
   const filteredActiveMerchants = useMemo(() => {
     const list = activeMerchants.filter(
       (m) =>
-        matchesSearchTerm(
-          searchTerm,
-          m.id,
-          m.name,
-          m.email,
-          m.registrationNumber,
-          m.category,
-        ) &&
+        merchantMatchesSearch(searchTerm, m) &&
         (categoryFilter === "all" || m.category === categoryFilter) &&
         (statusFilter === "all" || m.status === statusFilter) &&
         (!canViewFinancialData ||
@@ -6080,7 +6175,9 @@ function MerchantsContent({
         (originFilter === "all" ||
           (originFilter === "unknown"
             ? !m.onboardSource
-            : m.onboardSource === originFilter)),
+            : m.onboardSource === originFilter)) &&
+        matchesSignupFromFilter(m.signupClient, signupFilter) &&
+        matchesProfileCompletionBand(m.profileCompletionPercent, completionFilter),
     );
 
     const byName = (a: Merchant, b: Merchant) =>
@@ -6095,6 +6192,11 @@ function MerchantsContent({
         }
         case "name-desc":
           return byName(b, a);
+        case "incomplete-first":
+          return (
+            (a.profileCompletionPercent ?? 0) - (b.profileCompletionPercent ?? 0) ||
+            byName(a, b)
+          );
         case "expiry-asc": {
           if (!canViewFinancialData) return byName(a, b);
           const aTime = a.planExpiresAt
@@ -6121,39 +6223,54 @@ function MerchantsContent({
     statusFilter,
     planFilter,
     originFilter,
+    signupFilter,
+    completionFilter,
     sortBy,
     canViewFinancialData,
   ]);
 
-  const filteredMerchantRequests = merchantRequests.filter(
-    (m) =>
-      matchesSearchTerm(
-        searchTerm,
-        m.id,
-        m.name,
-        m.email,
-        m.registrationNumber,
-        m.category,
-      ) &&
-      (categoryFilter === "all" || m.category === categoryFilter) &&
-      (originFilter === "all" ||
-        (originFilter === "unknown"
-          ? !m.onboardSource
-          : m.onboardSource === originFilter)),
-  );
-  const filteredIgnoredRequests = ignoredRequests.filter(
-    (m) =>
-      matchesSearchTerm(
-        searchTerm,
-        m.id,
-        m.name,
-        m.email,
-        m.registrationNumber,
-        m.category,
-        m.holdReason,
-      ) &&
-      (categoryFilter === "all" || m.category === categoryFilter),
-  );
+  const sortRequestRows = (a: MerchantRequest, b: MerchantRequest) => {
+    const byName = a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    switch (sortBy) {
+      case "name-asc":
+        return byName;
+      case "name-desc":
+        return b.name.localeCompare(a.name, undefined, { sensitivity: "base" });
+      case "incomplete-first":
+        return (
+          (a.profileCompletionPercent ?? 0) - (b.profileCompletionPercent ?? 0) ||
+          byName
+        );
+      default: {
+        const aTime = a.createdAt ? timestampMs(a.createdAt) ?? 0 : 0;
+        const bTime = b.createdAt ? timestampMs(b.createdAt) ?? 0 : 0;
+        return bTime - aTime || byName;
+      }
+    }
+  };
+
+  const filteredMerchantRequests = merchantRequests
+    .filter(
+      (m) =>
+        merchantMatchesSearch(searchTerm, m) &&
+        (categoryFilter === "all" || m.category === categoryFilter) &&
+        (originFilter === "all" ||
+          (originFilter === "unknown"
+            ? !m.onboardSource
+            : m.onboardSource === originFilter)) &&
+        matchesSignupFromFilter(m.signupClient, signupFilter) &&
+        matchesProfileCompletionBand(m.profileCompletionPercent, completionFilter),
+    )
+    .sort(sortRequestRows);
+  const filteredIgnoredRequests = ignoredRequests
+    .filter(
+      (m) =>
+        merchantMatchesSearch(searchTerm, m) &&
+        (categoryFilter === "all" || m.category === categoryFilter) &&
+        matchesSignupFromFilter(m.signupClient, signupFilter) &&
+        matchesProfileCompletionBand(m.profileCompletionPercent, completionFilter),
+    )
+    .sort(sortRequestRows);
 
   // Reset to page 1 whenever the visible dataset changes.
   useEffect(() => {
@@ -6166,6 +6283,8 @@ function MerchantsContent({
     statusFilter,
     planFilter,
     originFilter,
+    signupFilter,
+    completionFilter,
     sortBy,
   ]);
 
@@ -6262,6 +6381,8 @@ function MerchantsContent({
     setSearchTerm("");
     setCategoryFilter("all");
     setOriginFilter("all");
+    setSignupFilter("all");
+    setCompletionFilter("all");
     void handleViewMerchant(focusBusinessId);
   }, [focusBusinessId]);
 
@@ -6487,11 +6608,12 @@ function MerchantsContent({
         selectedPlan: "free",
         billingCycle: "monthly",
         planExpiresAt: null,
-        slug: null,
+        slug: merchant.slug || null,
         city: merchant.city,
-        state: null,
-        phone: null,
-        createdAt: new Date().toISOString(),
+        state: merchant.state || null,
+        phone: merchant.phone || null,
+        whatsappNumber: merchant.whatsappNumber || null,
+        createdAt: merchant.createdAt || new Date().toISOString(),
         hasViewablePassword: false,
       },
     ]);
@@ -6602,9 +6724,10 @@ function MerchantsContent({
         selectedPlan: "free",
         billingCycle: "monthly",
         planExpiresAt: null,
-        slug: null,
-        state: null,
-        phone: null,
+        slug: merchant.slug || null,
+        state: merchant.state || null,
+        phone: merchant.phone || null,
+        whatsappNumber: merchant.whatsappNumber || null,
         createdAt: merchant.createdAt || new Date().toISOString(),
         hasViewablePassword: false,
       },
@@ -6976,6 +7099,8 @@ function MerchantsContent({
           state: updates.state !== undefined ? updates.state : m.state,
           phone:
             updates.publicPhone || updates.mobile || updates.owner_mobile || m.phone,
+          whatsappNumber:
+            updates.whatsappNumber !== undefined ? updates.whatsappNumber : m.whatsappNumber,
           status: updates.status || m.status,
           isFinderBVerified: updates.isFinderBVerified ?? m.isFinderBVerified,
           selectedPlan: updates.selectedPlan ?? m.selectedPlan,
@@ -6996,9 +7121,7 @@ function MerchantsContent({
             updates.profilePictureUrl !== undefined
               ? updates.profilePictureUrl
               : m.profilePictureUrl,
-          profileCompletionPercent: profileCompletionPercent(
-            updates as Record<string, unknown>,
-          ),
+          ...merchantCompletionFields(updates as Record<string, unknown>),
           ...(hasMerchantVerificationUpdate(updates as Record<string, unknown>)
             ? merchantVerificationFlags(updates as Record<string, unknown>)
             : {}),
@@ -7014,13 +7137,17 @@ function MerchantsContent({
             category: updates.category || row.category,
             city: updates.city !== undefined ? updates.city : row.city,
             state: updates.state !== undefined ? updates.state : row.state,
+            phone:
+              updates.publicPhone || updates.mobile || updates.owner_mobile || row.phone,
+            whatsappNumber:
+              updates.whatsappNumber !== undefined
+                ? updates.whatsappNumber
+                : row.whatsappNumber,
             profilePictureUrl:
               updates.profilePictureUrl !== undefined
                 ? updates.profilePictureUrl
                 : row.profilePictureUrl,
-            profileCompletionPercent: profileCompletionPercent(
-              updates as Record<string, unknown>,
-            ),
+            ...merchantCompletionFields(updates as Record<string, unknown>),
             ...(hasMerchantVerificationUpdate(updates as Record<string, unknown>)
               ? merchantVerificationFlags(updates as Record<string, unknown>)
               : {}),
@@ -7235,7 +7362,7 @@ function MerchantsContent({
         </svg>
         <input
           type="search"
-          placeholder="Search name, email, merchant ID, category…"
+          placeholder="Search name, phone, city, WhatsApp, email, ID…"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="merchant-search-input"
@@ -7292,6 +7419,46 @@ function MerchantsContent({
           <option value="admin">Added by admin</option>
           <option value="unknown">Origin not recorded</option>
         </select>
+        <select
+          value={signupFilter}
+          onChange={(e) => setSignupFilter(e.target.value)}
+          className={filterSelectClass}
+          title="Filter by Website or App signup"
+        >
+          <option value="all">All signup sources</option>
+          <option value="website">Website</option>
+          <option value="mobile">App</option>
+          <option value="unknown">Not recorded</option>
+        </select>
+        <select
+          value={completionFilter}
+          onChange={(e) => setCompletionFilter(e.target.value as ProfileCompletionBand)}
+          className={filterSelectClass}
+          title="Filter by profile completion"
+        >
+          <option value="all">All completion</option>
+          <option value="90plus">90% and above</option>
+          <option value="75-89">75–89%</option>
+          <option value="50-74">50–74%</option>
+          <option value="below50">Below 50%</option>
+        </select>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as MerchantSortOption)}
+          className={filterSelectClass}
+          title="Sort"
+        >
+          {MERCHANT_SORT_OPTIONS.filter((option) => {
+            if (merchantTab !== "Active" && (option.id === "expiry-asc" || option.id === "verified-first")) {
+              return false;
+            }
+            return canViewFinancialData || option.id !== "expiry-asc";
+          }).map((option) => (
+            <option key={option.id} value={option.id}>
+              Sort: {option.label}
+            </option>
+          ))}
+        </select>
         {merchantTab === "Active" && (
           <>
             <select
@@ -7319,20 +7486,6 @@ function MerchantsContent({
                 ))}
               </select>
             )}
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as MerchantSortOption)}
-              className={filterSelectClass}
-              title="Sort"
-            >
-              {MERCHANT_SORT_OPTIONS.filter(
-                (option) => canViewFinancialData || option.id !== "expiry-asc",
-              ).map((option) => (
-                <option key={option.id} value={option.id}>
-                  Sort: {option.label}
-                </option>
-              ))}
-            </select>
           </>
         )}
         {hasActiveFilters && (
@@ -7440,7 +7593,10 @@ function MerchantsContent({
                             {merchant.isFinderBVerified ? <FinderBVerifiedTick /> : null}
                           </div>
                           <div className="mt-1">
-                            <ProfileCompletionMeter percent={merchant.profileCompletionPercent} />
+                            <ProfileCompletionMeter
+                              percent={merchant.profileCompletionPercent}
+                              missing={merchant.profileCompletionMissing}
+                            />
                           </div>
                           <div className="mt-0.5 flex items-center gap-2">
                             {merchant.registrationNumber ? (
@@ -7471,14 +7627,7 @@ function MerchantsContent({
                         </div>
                       </td>
                       <td>
-                        <div className="min-w-[150px]">
-                          {isPlaceholderEmail(merchant.email) ? (
-                            <span className="admin-badge border-amber-200 bg-amber-50 text-[10px] text-amber-800">Email missing</span>
-                          ) : (
-                            <p className="max-w-[200px] truncate text-sm text-slate-700">{merchant.email || "—"}</p>
-                          )}
-                          <p className="mt-0.5 text-xs text-slate-500">{merchant.phone || "No phone"}</p>
-                        </div>
+                        <MerchantContactCell email={merchant.email} phone={merchant.phone} />
                       </td>
                       <td className="whitespace-nowrap text-slate-600">{location || "—"}</td>
                       <td className="whitespace-nowrap text-slate-700">{merchant.category}</td>
@@ -7650,7 +7799,10 @@ function MerchantsContent({
                           {req.name}
                         </button>
                         <div className="mt-1">
-                          <ProfileCompletionMeter percent={req.profileCompletionPercent} />
+                          <ProfileCompletionMeter
+                            percent={req.profileCompletionPercent}
+                            missing={req.profileCompletionMissing}
+                          />
                         </div>
                         <div className="mt-0.5 flex items-center gap-2">
                           {req.registrationNumber ? (
@@ -7676,11 +7828,7 @@ function MerchantsContent({
                       </div>
                     </td>
                     <td>
-                      {isPlaceholderEmail(req.email) ? (
-                        <span className="admin-badge border-amber-200 bg-amber-50 text-[10px] text-amber-800">Email missing</span>
-                      ) : (
-                        <p className="max-w-[200px] truncate text-sm text-slate-700">{req.email || "—"}</p>
-                      )}
+                      <MerchantContactCell email={req.email} phone={req.phone} />
                     </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
@@ -7782,12 +7930,17 @@ function MerchantsContent({
                             {req.name}
                           </button>
                           <div className="mt-1">
-                            <ProfileCompletionMeter percent={req.profileCompletionPercent} />
+                            <ProfileCompletionMeter
+                            percent={req.profileCompletionPercent}
+                            missing={req.profileCompletionMissing}
+                          />
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="max-w-[200px] truncate text-slate-700">{req.email || "—"}</td>
+                    <td>
+                      <MerchantContactCell email={req.email} phone={req.phone} />
+                    </td>
                     <td className="whitespace-nowrap text-slate-600">{businessPlaceLabel(req) || "—"}</td>
                     <td className="whitespace-nowrap text-slate-700">{req.category}</td>
                     <td>
@@ -7902,23 +8055,7 @@ function MerchantsContent({
             })
           }
           onApprove={() => {
-            handleApprove({
-              id: selectedBusiness.id,
-              name:
-                selectedBusiness.businessName ||
-                selectedBusiness.fullName ||
-                "",
-              email: selectedBusiness.workEmail || selectedBusiness.email || "",
-              category: selectedBusiness.category || "",
-              city: selectedBusiness.city || null,
-              date: "",
-              registrationNumber: selectedBusiness.registrationNumber || null,
-              onboardSource: normalizeOnboardSource(selectedBusiness.onboardSource),
-              signupClient: readSignupClient(selectedBusiness),
-              createdAt: selectedBusiness.createdAt || null,
-              holdReason: selectedBusiness.listingHoldReason || null,
-              holdAt: selectedBusiness.listingHoldAt || null,
-            });
+            handleApprove(mapBusinessToMerchantRequest(selectedBusiness));
             setSelectedBusiness(null);
           }}
           onSnooze={() =>
