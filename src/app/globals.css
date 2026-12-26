@@ -6176,9 +6176,37 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   font-weight: 400;
 }
 
+.admin-table.merchant-table {
+  width: max-content;
+  min-width: 0;
+  max-width: none;
+}
+
+.merchant-table.is-measuring th,
+.merchant-table.is-measuring td {
+  white-space: nowrap;
+}
+
 .merchant-table th,
 .merchant-table td {
   border: 1px solid #e2e8f0;
+}
+
+.merchant-table td {
+  overflow: hidden;
+}
+
+.merchant-table th {
+  overflow: visible;
+}
+
+.merchant-table td .min-w-\[190px\],
+.merchant-table td .min-w-\[180px\],
+.merchant-table td .min-w-\[170px\],
+.merchant-table td .min-w-\[150px\],
+.merchant-table .merchant-category-stack {
+  min-width: 0 !important;
+  max-width: 100%;
 }
 
 .merchant-table tbody tr:nth-child(odd) td {
@@ -6189,8 +6217,34 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #f8fafc;
 }
 
-.merchant-table tbody tr:hover td {
+.merchant-table tbody tr:nth-child(6n + 1):hover td,
+.merchant-table.admin-table-pin tbody tr:nth-child(6n + 1):hover td:first-child {
   background: #fff7ed;
+}
+
+.merchant-table tbody tr:nth-child(6n + 2):hover td,
+.merchant-table.admin-table-pin tbody tr:nth-child(6n + 2):hover td:first-child {
+  background: #ecfdf5;
+}
+
+.merchant-table tbody tr:nth-child(6n + 3):hover td,
+.merchant-table.admin-table-pin tbody tr:nth-child(6n + 3):hover td:first-child {
+  background: #eff6ff;
+}
+
+.merchant-table tbody tr:nth-child(6n + 4):hover td,
+.merchant-table.admin-table-pin tbody tr:nth-child(6n + 4):hover td:first-child {
+  background: #f5f3ff;
+}
+
+.merchant-table tbody tr:nth-child(6n + 5):hover td,
+.merchant-table.admin-table-pin tbody tr:nth-child(6n + 5):hover td:first-child {
+  background: #fdf2f8;
+}
+
+.merchant-table tbody tr:nth-child(6n + 6):hover td,
+.merchant-table.admin-table-pin tbody tr:nth-child(6n + 6):hover td:first-child {
+  background: #f0fdfa;
 }
 
 .merchant-table.admin-table-pin tbody tr:nth-child(odd) td:first-child {
@@ -6201,9 +6255,6 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #f8fafc;
 }
 
-.merchant-table.admin-table-pin tbody tr:hover td:first-child {
-  background: #fff7ed;
-}
 
 .merchant-table tbody tr.bg-amber-50 td,
 .merchant-table.admin-table-pin tbody tr.bg-amber-50 td:first-child {
@@ -6277,9 +6328,34 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
   background: #1a2332 !important;
 }
 
-html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:hover td,
-html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:hover td:first-child {
-  background: #1e293b !important;
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(6n + 1):hover td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(6n + 1):hover td:first-child {
+  background: #3b2a1a !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(6n + 2):hover td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(6n + 2):hover td:first-child {
+  background: #12352b !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(6n + 3):hover td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(6n + 3):hover td:first-child {
+  background: #172554 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(6n + 4):hover td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(6n + 4):hover td:first-child {
+  background: #2e1065 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(6n + 5):hover td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(6n + 5):hover td:first-child {
+  background: #3b1226 !important;
+}
+
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table tbody tr:nth-child(6n + 6):hover td,
+html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-table.admin-table-pin tbody tr:nth-child(6n + 6):hover td:first-child {
+  background: #134e4a !important;
 }
 
 html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-theme="silver"]) .merchant-profile-link {
@@ -6433,9 +6509,9 @@ html:is([data-admin-theme="dark"], [data-admin-theme="controller"], [data-admin-
 .merchant-col-resizer {
   position: absolute;
   top: 0;
-  right: -4px;
+  right: 0;
   z-index: 6;
-  width: 8px;
+  width: 10px;
   height: 100%;
   cursor: col-resize;
   touch-action: none;
